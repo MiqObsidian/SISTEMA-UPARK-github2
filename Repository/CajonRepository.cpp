@@ -1,5 +1,6 @@
 #include "CajonRepository.h"
 #include "../Database/Sentencia.h"
+#include "../Model/ModelHydrator.h"
 
 using namespace std;
 
@@ -68,7 +69,81 @@ static CajonDTO leerCajon(Sentencia& consulta) {
 
 // Constructor
 CajonRepository::CajonRepository(ConexionBD& conexion)
-    : conexion(conexion) {
+    : RepositoryBase(conexion) {
+}
+
+bool CajonRepository::convertirModelo(const CajonDTO& dto, modelo::Cajon& out, string& error) {
+    int id = 0;
+    int numero = 0;
+    try {
+        id = stoi(dto.idCajon);
+        numero = stoi(dto.numCajon);
+    } catch (...) {
+        error = "Los identificadores del cajon no son validos.";
+        return false;
+    }
+
+    modelo::EstadoCajon estado = modelo::EstadoCajon::Libre;
+    if (!modelo::desdeTexto(dto.estado, estado)) {
+        error = "El estado del cajon en BD no es valido.";
+        return false;
+    }
+
+    modelo::Cajon c(numero, dto.zona, dto.seccion, dto.fila);
+    modelo::ModelHydrator::hidratarCajon(
+        c, id, estado, dto.tipoVehiculo, dto.fabricanteVehiculo,
+        dto.modeloVehiculo, dto.placaVehiculo,
+        dto.nombreBeneficiario, dto.identificadorBeneficiario, dto.vehiculosRegistrados);
+    out = c;
+    return true;
+}
+
+bool CajonRepository::cargarPorId(int idCajon, modelo::Cajon& resultado) {
+    CajonDTO dto;
+    if (!buscarPorId(idCajon, dto)) {
+        return false;
+    }
+    return convertirModelo(dto, resultado, ultimoError);
+}
+
+bool CajonRepository::cargarPorNumeroYZona(int numCajon, const string& zona, modelo::Cajon& resultado) {
+    CajonDTO dto;
+    if (!buscarPorNumeroYZona(numCajon, zona, dto)) {
+        return false;
+    }
+    return convertirModelo(dto, resultado, ultimoError);
+}
+
+vector<modelo::Cajon> CajonRepository::cargarPorEstado(modelo::EstadoCajon estado) {
+    vector<modelo::Cajon> salida;
+    const vector<CajonDTO> lista = listarPorEstado(modelo::aTexto(estado));
+    for (const CajonDTO& dto : lista) {
+        modelo::Cajon c;
+        if (convertirModelo(dto, c, ultimoError)) {
+            salida.push_back(c);
+        }
+    }
+    return salida;
+}
+
+vector<modelo::Cajon> CajonRepository::cargarTodos() {
+    vector<modelo::Cajon> salida;
+    const vector<CajonDTO> lista = listarTodos();
+    for (const CajonDTO& dto : lista) {
+        modelo::Cajon c;
+        if (convertirModelo(dto, c, ultimoError)) {
+            salida.push_back(c);
+        }
+    }
+    return salida;
+}
+
+bool CajonRepository::guardarEstado(const modelo::Cajon& cajon) {
+    return cambiarEstado(cajon.getId(), modelo::aTexto(cajon.getEstado()));
+}
+
+bool CajonRepository::guardarUbicacion(const modelo::Cajon& cajon) {
+    return cambiarUbicacion(cajon.getId(), cajon.getSeccion(), cajon.getFila());
 }
 
 // Buscar un cajon por id
@@ -435,9 +510,4 @@ bool CajonRepository::hayVehiculoDentro(int idCajon, bool& dentro) {
 
     dentro = (consulta.leerEntero(1) > 0);
     return true;
-}
-
-// Obtener el ultimo error del repositorio.
-string CajonRepository::getUltimoError() const {
-    return ultimoError;
 }

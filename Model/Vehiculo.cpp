@@ -1,60 +1,116 @@
 #include "Vehiculo.h"
-#include <iostream>
+#include "Validacion.h"
 
-using namespace std;
-using std::string;
+namespace modelo {
 
-//Contructor
-Vehiculo::Vehiculo(int _idVehiculo, string _placa, string _marca, string _modelo, int _idBeneficiario, string _color, string _tipo)
-        : idVehiculo(_idVehiculo), placa(_placa), marca(_marca), modelo(_modelo), idBeneficiario(_idBeneficiario), color(_color), tipo(_tipo){}
+using validacion::alfanumerico;
+using validacion::mayusculas;
+using validacion::recortar;
 
-
-// Getters
-int Vehiculo::getIdVehiculo() const {
-    return idVehiculo;
+bool Vehiculo::placaValida(const std::string& p) {
+    return p.size() >= 5 && p.size() <= 7 && alfanumerico(p);
 }
 
-string Vehiculo::getPlaca() const {
-    return placa;
+bool Vehiculo::textoCampoValido(const std::string& valor) {
+    return !valor.empty() && valor.size() <= 20;
 }
 
-string Vehiculo::getMarca() const {
-    return marca;
+Vehiculo::Vehiculo(const std::string& placa, const std::string& marca, const std::string& modelo,
+                   const std::string& color, const std::string& tipo)
+    : placa(mayusculas(recortar(placa))),
+      marca(recortar(marca)),
+      modelo(recortar(modelo)),
+      color(recortar(color)),
+      tipo(recortar(tipo)) {
 }
 
-string Vehiculo::getModelo() const {
-    return modelo;
+bool Vehiculo::setPlaca(const std::string& nuevaPlaca, std::string& error) {
+    const std::string normalizada = mayusculas(recortar(nuevaPlaca));
+    if (!placaValida(normalizada)) {
+        error = "La placa debe tener entre 5 y 7 letras o numeros.";
+        return false;
+    }
+    placa = normalizada;
+    return true;
 }
 
-int Vehiculo::getIdBeneficiario() const {
-    return idBeneficiario;
+bool Vehiculo::setMarca(const std::string& nuevaMarca, std::string& error) {
+    const std::string limpia = recortar(nuevaMarca);
+    if (!textoCampoValido(limpia)) {
+        error = "La marca es obligatoria (maximo 20 caracteres).";
+        return false;
+    }
+    marca = limpia;
+    return true;
 }
 
-string Vehiculo::getColor() const {
-    return color;
+bool Vehiculo::setModelo(const std::string& nuevoModelo, std::string& error) {
+    const std::string limpio = recortar(nuevoModelo);
+    if (!textoCampoValido(limpio)) {
+        error = "El modelo es obligatorio (maximo 20 caracteres).";
+        return false;
+    }
+    modelo = limpio;
+    return true;
 }
 
-string Vehiculo::getTipo() const {
-    return tipo;
+bool Vehiculo::setColor(const std::string& nuevoColor, std::string& error) {
+    const std::string limpio = recortar(nuevoColor);
+    if (!textoCampoValido(limpio)) {
+        error = "El color es obligatorio (maximo 20 caracteres).";
+        return false;
+    }
+    color = limpio;
+    return true;
 }
 
-// Setters
-void Vehiculo::setPlaca(const string& placa) {
-    this->placa = placa;
+bool Vehiculo::setTipo(const std::string& nuevoTipo, std::string& error) {
+    const std::string limpio = recortar(nuevoTipo);
+    if (!textoCampoValido(limpio)) {
+        error = "El tipo de vehiculo es obligatorio (maximo 20 caracteres).";
+        return false;
+    }
+    tipo = limpio;
+    return true;
 }
 
-void Vehiculo::setMarca(const string& marca) {
-    this->marca = marca;
+bool Vehiculo::actualizarDatos(const std::string& nuevaPlaca, const std::string& nuevaMarca,
+                               const std::string& nuevoModelo, const std::string& nuevoColor,
+                               const std::string& nuevoTipo, std::string& error) {
+    const std::string p = mayusculas(recortar(nuevaPlaca));
+    const std::string ma = recortar(nuevaMarca);
+    const std::string mo = recortar(nuevoModelo);
+    const std::string co = recortar(nuevoColor);
+    const std::string ti = recortar(nuevoTipo);
+
+    if (!placaValida(p)) {
+        error = "La placa debe tener entre 5 y 7 letras o numeros.";
+        return false;
+    }
+    if (!textoCampoValido(ma) || !textoCampoValido(mo) ||
+        ma.size() > 20 || mo.size() > 20 || co.size() > 20 || ti.size() > 20) {
+        error = "Marca y modelo son obligatorios (maximo 20 caracteres); color y tipo son opcionales.";
+        return false;
+    }
+    placa = p;
+    marca = ma;
+    modelo = mo;
+    color = co;
+    tipo = ti;
+    return true;
 }
 
-void Vehiculo::setModelo(const string& modelo) {
-    this->modelo = modelo;
+bool Vehiculo::validar(std::string& error) const {
+    if (!placaValida(placa)) {
+        error = "La placa debe tener entre 5 y 7 letras o numeros.";
+        return false;
+    }
+    if (!textoCampoValido(marca) || !textoCampoValido(modelo) ||
+        color.size() > 20 || tipo.size() > 20) {
+        error = "Marca y modelo son obligatorios (maximo 20 caracteres); color y tipo son opcionales.";
+        return false;
+    }
+    return true;
 }
 
-void Vehiculo::setColor(const string& color) {
-    this->color = color;
-}
-
-void Vehiculo::setTipo(const string& tipo) {
-    this->tipo = tipo;
-}
+}  // namespace modelo

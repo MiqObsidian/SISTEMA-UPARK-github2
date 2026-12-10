@@ -1,46 +1,51 @@
 #include "Registro.h"
 
-#include <ctime>
+namespace modelo {
 
-Registro::Registro(int idRegistro, int idVehiculo, int idOperador, time_t fechaHoraEntrada, time_t fechaHoraSalida, bool solicitudSalida)
-    : idRegistro(idRegistro), idVehiculo(idVehiculo), idOperador(idOperador), fechaHoraEntrada(fechaHoraEntrada), fechaHoraSalida(fechaHoraSalida), solicitudSalida(solicitudSalida) {}
-
-int Registro::getIdRegistro() const {
-    return idRegistro;
+Registro::Registro(int idVehiculo, int idBeneficiario, int idOperador,
+                   const std::string& fechaHoraEntrada)
+    : idVehiculo(idVehiculo),
+      idBeneficiario(idBeneficiario),
+      idOperador(idOperador),
+      fechaHoraEntrada(fechaHoraEntrada) {
 }
 
-int Registro::getIdVehiculo() const {
-    return idVehiculo;
-}
-
-int Registro::getIdOperador() const {
-    return idOperador;
-}
-
-time_t Registro::getFechaHoraEntrada() const {
-    return fechaHoraEntrada;
-}
-
-time_t Registro::getFechaHoraSalida() const {
-    return fechaHoraSalida;
-}
-
-bool Registro::getSolicitudSalida() const {
-    return solicitudSalida;
-}
-
-void Registro::setFechaHoraSalida(time_t fechaHoraSalida) {
-    this->fechaHoraSalida = fechaHoraSalida;
-}
-
-void Registro::setSolicitudSalida(bool solicitudSalida) {
-    this->solicitudSalida = solicitudSalida;
-}
-
-double Registro::calcularTiempo() const {
-    if (fechaHoraEntrada == 0 || fechaHoraSalida == 0 || fechaHoraSalida < fechaHoraEntrada) {
-        return 0;
+bool Registro::solicitarSalida(std::string& error) {
+    if (!estaAbierto()) {
+        error = "El registro ya fue cerrado.";
+        return false;
     }
-
-    return std::difftime(fechaHoraSalida, fechaHoraEntrada) / 60;
+    if (solicitudSalida) {
+        error = "Ya se envio la solicitud de salida.";
+        return false;
+    }
+    solicitudSalida = true;
+    return true;
 }
+
+bool Registro::cerrar(const std::string& fechaHora, std::string& error) {
+    if (!estaAbierto()) {
+        error = "El registro ya fue cerrado.";
+        return false;
+    }
+    if (!solicitudSalida) {
+        error = "El beneficiario aun no ha solicitado la salida.";
+        return false;
+    }
+    fechaHoraSalida = fechaHora;
+    return true;
+}
+
+bool Registro::validar(std::string& error) const {
+    if (idVehiculo <= 0 || idBeneficiario <= 0 || idOperador <= 0) {
+        error = "Los identificadores del registro no son validos.";
+        return false;
+    }
+    if (fechaHoraEntrada.empty()) {
+        error = "La fecha de entrada es obligatoria.";
+        return false;
+    }
+    return true;
+}
+
+}  // namespace modelo

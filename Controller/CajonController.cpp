@@ -10,7 +10,7 @@ CajonController::CajonController(CajonService& servicio, const Sesion& sesion)
 
 // Consultar un cajon
 ResultadoDTO CajonController::consultar(int numCajon, const string& zona, CajonDTO& cajon) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -19,7 +19,7 @@ ResultadoDTO CajonController::consultar(int numCajon, const string& zona, CajonD
 
 // Listar por estado
 ResultadoDTO CajonController::listarPorEstado(const string& estado, vector<CajonDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -27,32 +27,32 @@ ResultadoDTO CajonController::listarPorEstado(const string& estado, vector<Cajon
 }
 
 ResultadoDTO CajonController::listarTodos(vector<CajonDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) return permiso;
     return servicio.listarTodos(lista);
 }
 
 ResultadoDTO CajonController::listarZonas(vector<ZonaDTO>& zonas) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) return permiso;
     return servicio.listarZonas(zonas);
 }
 
 ResultadoDTO CajonController::agregar(const string& zona, const string& seccion, int fila) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarCajones);
     if (!permiso.exito) return permiso;
     return servicio.agregar(zona, seccion, fila, sesion.getIdCuenta());
 }
 
 ResultadoDTO CajonController::cambiarUbicacion(int idCajon, const string& seccion, int fila) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarCajones);
     if (!permiso.exito) return permiso;
     return servicio.cambiarUbicacion(idCajon, seccion, fila);
 }
 
 // Resumen por estado
 ResultadoDTO CajonController::resumen(int& libres, int& ocupados, int& deshabilitados) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -61,7 +61,7 @@ ResultadoDTO CajonController::resumen(int& libres, int& ocupados, int& deshabili
 
 // Deshabilitar o habilitar un cajon
 ResultadoDTO CajonController::cambiarEstado(int numCajon, const string& zona, const string& nuevoEstado) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarCajones);
     if (!permiso.exito) {
         return permiso;
     }

@@ -1,11 +1,37 @@
 #include "CuentaRepository.h"
+#include "CuentaFactory.h"
 #include "../Database/Sentencia.h"
 
 using namespace std;
 
 // Constructor
 CuentaRepository::CuentaRepository(ConexionBD& conexion)
-    : conexion(conexion) {
+    : RepositoryBase(conexion) {
+}
+
+// Cargar cuenta polimorfica (Admin u Operador)
+std::unique_ptr<modelo::CuentaPersonal> CuentaRepository::cargarPorUsuario(const string& usuario) {
+    CuentaDTO dto;
+    if (!buscarPorUsuario(usuario, dto)) {
+        return nullptr;
+    }
+
+    int idCuenta = 0;
+    try {
+        idCuenta = stoi(dto.idCuenta);
+    } catch (...) {
+        ultimoError = "El id de la cuenta no es valido.";
+        return nullptr;
+    }
+
+    auto cuenta = CuentaFactory::crearDesdeBD(
+        idCuenta, dto.rol, dto.usuario, dto.contrasenaHash, dto.estado,
+        dto.nombre, dto.apellido, dto.correo, dto.telefono,
+        dto.nivelAcceso, dto.turno);
+    if (!cuenta) {
+        ultimoError = "El rol de la cuenta no es reconocido.";
+    }
+    return cuenta;
 }
 
 // Buscar una cuenta de Admin u Operador por usuario
@@ -110,9 +136,4 @@ bool CuentaRepository::actualizarContrasenaHash(int idCuenta, const string& nuev
     }
 
     return true;
-}
-
-// Obtener el ultimo error del repositorio.
-string CuentaRepository::getUltimoError() const {
-    return ultimoError;
 }

@@ -1,29 +1,38 @@
-#ifndef OPERADOR_H
-#define OPERADOR_H
+#ifndef MODELO_OPERADOR_H
+#define MODELO_OPERADOR_H
 
 #include <string>
-#include "CuentaPerfil.h"
+#include "CuentaPersonal.h"
 
-using std::string;
+namespace modelo {
 
-class Operador : public CuentaPerfil {
+// Herencia
+class Operador : public CuentaPersonal {
 private:
-    int id_operador;
-    string turno;
+    std::string turno;
+
+    // Clase amiga
+    friend class ModelHydrator;
 
 public:
-    // Constructor
-    Operador(int id_cuenta, const string& estado, const string& fecha_creacion, const string& correo, const string& contrasenaHash, const string& telefono, const string& nombre, const string& apellido, int id_operador, const string& turno);
+    Operador(const std::string& usuario, const std::string& nombre, const std::string& apellido,
+             const std::string& correo, const std::string& telefono, const std::string& turno);
 
     // Getters
-    int getIdOperador() const;
-    string getTurno() const;
+    const std::string& getTurno() const { return turno; }
 
-    
-    // Setter
-    void setTurno(const string& turno);
+    // Setters
+    bool setTurno(const std::string& nuevoTurno, std::string& error);
 
-
+    // Polimorfismo
+    std::string tipoEntidad() const override { return "Operador"; }
+    std::string rol() const override { return "Operador"; }
+    std::string describirPermisos() const override {
+        return "Puede registrar entradas, confirmar salidas y reportar incidencias.";
+    }
+    bool puede(Accion accion) const override;
 };
+
+}  // namespace modelo
 
 #endif

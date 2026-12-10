@@ -3,13 +3,10 @@
 
 #include "Sesion.h"
 #include "../DTO/ResultadoDTO.h"
+#include "../Model/Enums.h"
 
-// Verificacion de permisos compartida por los Controllers.
-// Uso:  ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
-//       if (!permiso.exito) return permiso;
 namespace ctrl {
 
-    // Resultado de "no autorizado": distingue falta de sesion y falta de permiso
     inline ResultadoDTO sinPermiso(const Sesion& sesion) {
         ResultadoDTO r;
         r.exito = false;
@@ -25,6 +22,11 @@ namespace ctrl {
         return r;
     }
 
+    // Polimorfismo
+    inline ResultadoDTO exigir(const Sesion& sesion, modelo::Accion accion) {
+        return sesion.puede(accion) ? autorizado() : sinPermiso(sesion);
+    }
+
     inline ResultadoDTO exigirAdmin(const Sesion& sesion) {
         return sesion.esAdmin() ? autorizado() : sinPermiso(sesion);
     }
@@ -33,12 +35,10 @@ namespace ctrl {
         return sesion.esOperador() ? autorizado() : sinPermiso(sesion);
     }
 
-    // Admin u Operador
     inline ResultadoDTO exigirPersonal(const Sesion& sesion) {
-        return (sesion.esAdmin() || sesion.esOperador()) ? autorizado() : sinPermiso(sesion);
+        return exigir(sesion, modelo::Accion::ConsultarOperacion);
     }
 
-    // Cualquier sesion activa
     inline ResultadoDTO exigirSesion(const Sesion& sesion) {
         return sesion.estaActiva() ? autorizado() : sinPermiso(sesion);
     }

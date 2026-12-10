@@ -72,12 +72,12 @@ ResultadoDTO AuthController::iniciarSesion(const string& usuario, const string& 
         return r;
     }
 
-    CuentaDTO cuenta;
+    std::unique_ptr<modelo::CuentaPersonal> cuenta;
     ResultadoDTO r = servicio.iniciarSesion(usuario, contrasena, cuenta);
 
-    if (r.exito) {
+    if (r.exito && cuenta) {
         intentos.erase(clave);   // Un acceso correcto reinicia el contador
-        sesion.iniciar(cuenta);
+        sesion.iniciar(std::move(cuenta));
         return r;
     }
 
@@ -116,7 +116,7 @@ ResultadoDTO AuthController::cerrarSesion() {
 // Cambiar la contrasena propia
 ResultadoDTO AuthController::cambiarContrasena(const string& contrasenaActual, const string& contrasenaNueva) {
 
-    ResultadoDTO permiso = ctrl::exigirSesion(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::CambiarContrasenaPropia);
     if (!permiso.exito) {
         return permiso;
     }
@@ -127,7 +127,7 @@ ResultadoDTO AuthController::cambiarContrasena(const string& contrasenaActual, c
 // Restablecer la contrasena de otra cuenta
 ResultadoDTO AuthController::restablecerContrasena(int idCuenta, const string& contrasenaNueva) {
 
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::RestablecerContrasena);
     if (!permiso.exito) {
         return permiso;
     }

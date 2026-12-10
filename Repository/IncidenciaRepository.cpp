@@ -1,5 +1,6 @@
 #include "IncidenciaRepository.h"
 #include "../Database/Sentencia.h"
+#include "../Model/ModelHydrator.h"
 
 using namespace std;
 
@@ -48,7 +49,48 @@ static IncidenciaDTO leerIncidencia(Sentencia& consulta) {
 
 // Constructor
 IncidenciaRepository::IncidenciaRepository(ConexionBD& conexion)
-    : conexion(conexion) {
+    : RepositoryBase(conexion) {
+}
+
+bool IncidenciaRepository::cargarPorId(int idIncidencia, modelo::Incidencia& resultado) {
+    IncidenciaDTO dto;
+    if (!buscarPorId(idIncidencia, dto)) {
+        return false;
+    }
+
+    int id = 0, idReg = 0, idOp = 0;
+    try {
+        id = stoi(dto.idIncidencia);
+        idReg = stoi(dto.idRegistro);
+        idOp = stoi(dto.idOperador);
+    } catch (...) {
+        ultimoError = "Los identificadores de la incidencia no son validos.";
+        return false;
+    }
+
+    modelo::EstadoIncidencia estado = modelo::EstadoIncidencia::Abierta;
+    if (!modelo::desdeTexto(dto.estado, estado)) {
+        ultimoError = "El estado de la incidencia en BD no es valido.";
+        return false;
+    }
+
+    modelo::Incidencia inc(dto.tipoIncidencia, dto.descripcion, idReg, idOp);
+    modelo::ModelHydrator::hidratarIncidencia(inc, id, estado, dto.fechaCreacion);
+    resultado = inc;
+    return true;
+}
+
+bool IncidenciaRepository::registrar(const modelo::Incidencia& incidencia, int& idGenerado) {
+    IncidenciaDTO dto;
+    dto.tipoIncidencia = incidencia.getTipoIncidencia();
+    dto.descripcion = incidencia.getDescripcion();
+    dto.idRegistro = to_string(incidencia.getIdRegistro());
+    dto.idOperador = to_string(incidencia.getIdOperador());
+    return registrar(dto, idGenerado);
+}
+
+bool IncidenciaRepository::guardarEstado(const modelo::Incidencia& incidencia) {
+    return cambiarEstado(incidencia.getId(), modelo::aTexto(incidencia.getEstado()));
 }
 
 // Registrar una incidencia
@@ -235,9 +277,4 @@ bool IncidenciaRepository::cambiarEstado(int idIncidencia, const string& nuevoEs
     }
 
     return true;
-}
-
-// Obtener el ultimo error del repositorio.
-string IncidenciaRepository::getUltimoError() const {
-    return ultimoError;
 }

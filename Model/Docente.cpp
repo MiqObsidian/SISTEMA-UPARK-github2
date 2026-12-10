@@ -1,14 +1,32 @@
 #include "Docente.h"
+#include "Validacion.h"
 
-Docente::Docente(int id_cuenta, const string& estado, const string& fecha_creacion, const string& correo, const string& contrasenaHash, const string& telefono, const string& nombre, const string& apellido, const string& periodoAutorizacion, int idCajon, const string& zona, const string& numEmpleado)
-    : Usuario(id_cuenta, estado, fecha_creacion, correo, contrasenaHash, telefono, nombre, apellido, periodoAutorizacion, idCajon, zona),
-      numEmpleado(numEmpleado) {
+namespace modelo {
+
+Docente::Docente(const std::string& nombre, const std::string& apellido,
+                 const std::string& correo, const std::string& telefono,
+                 const PeriodoAutorizacion& periodo, int numCajon, const std::string& zona,
+                 const std::string& numEmpleado)
+    : Beneficiario(nombre, apellido, correo, telefono, periodo, numCajon, zona),
+      numEmpleado(validacion::recortar(numEmpleado)) {
 }
 
-string Docente::getNumEmpleado() const {
-    return numEmpleado;
+bool Docente::setNumEmpleado(const std::string& empleado, std::string& error) {
+    const std::string limpio = validacion::recortar(empleado);
+    if (limpio.empty() || limpio.size() > 20) {
+        error = "El numero de empleado es obligatorio (maximo 20 caracteres).";
+        return false;
+    }
+    numEmpleado = limpio;
+    return true;
 }
 
-void Docente::setNumEmpleado(const string& numEmpleado) {
-    this->numEmpleado = numEmpleado;
+bool Docente::validarIdentificador(std::string& error) const {
+    if (numEmpleado.empty() || numEmpleado.size() > 20) {
+        error = "El numero de empleado es obligatorio (maximo 20 caracteres).";
+        return false;
+    }
+    return true;
 }
+
+}  // namespace modelo

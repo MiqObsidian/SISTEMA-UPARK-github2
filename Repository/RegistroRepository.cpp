@@ -1,5 +1,6 @@
 #include "RegistroRepository.h"
 #include "../Database/Sentencia.h"
+#include "../Model/ModelHydrator.h"
 
 using namespace std;
 
@@ -52,7 +53,48 @@ static RegistroDTO leerRegistro(Sentencia& consulta) {
 
 // Constructor
 RegistroRepository::RegistroRepository(ConexionBD& conexion)
-    : conexion(conexion) {
+    : RepositoryBase(conexion) {
+}
+
+bool RegistroRepository::cargarAbiertoPorBeneficiario(int idBeneficiario, modelo::Registro& resultado) {
+    const vector<RegistroDTO> dentro = obtenerVehiculosDentro();
+    if (dentro.empty() && !ultimoError.empty()) {
+        return false;
+    }
+
+    for (const RegistroDTO& r : dentro) {
+        if (r.idBeneficiario == to_string(idBeneficiario)) {
+            int idReg = 0, idVeh = 0, idBen = 0, idOp = 0;
+            try {
+                idReg = stoi(r.idRegistro);
+                idVeh = stoi(r.idVehiculo);
+                idBen = stoi(r.idBeneficiario);
+                if (!r.idOperador.empty()) idOp = stoi(r.idOperador);
+            } catch (...) {
+                ultimoError = "Los identificadores del registro no son validos.";
+                return false;
+            }
+            modelo::ModelHydrator::hidratarRegistro(
+                resultado, idReg, idVeh, idBen, idOp,
+                r.fechaHoraEntrada, r.fechaHoraSalida, r.solicitudSalida == "1");
+            return true;
+        }
+    }
+
+    ultimoError = "El beneficiario no tiene un vehiculo dentro.";
+    return false;
+}
+
+bool RegistroRepository::registrarEntrada(const modelo::Registro& registro, int& idGenerado) {
+    return registrarEntrada(registro.getIdVehiculo(), registro.getIdOperador(), idGenerado);
+}
+
+bool RegistroRepository::guardarSolicitudSalida(const modelo::Registro& registro) {
+    return solicitarSalida(registro.getId());
+}
+
+bool RegistroRepository::guardarSalida(const modelo::Registro& registro) {
+    return registrarSalida(registro.getId());
 }
 
 // Registrar la entrada de un vehiculo
@@ -512,9 +554,4 @@ bool RegistroRepository::contarMovimientosHoy(int& entradas, int& salidas) {
     entradas = consulta.leerEntero(1);
     salidas = consulta.leerEntero(2);
     return true;
-}
-
-// Obtener el ultimo error del repositorio.
-string RegistroRepository::getUltimoError() const {
-    return ultimoError;
 }

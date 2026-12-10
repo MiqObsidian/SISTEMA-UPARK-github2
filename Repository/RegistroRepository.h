@@ -1,28 +1,32 @@
 #ifndef REGISTRO_REPOSITORY_H
 #define REGISTRO_REPOSITORY_H
 
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "../Database/ConexionBD.h"
-#include "../DTO/RegistroDTO.h"
-#include "../DTO/MovimientoDTO.h"
+#include "RepositoryBase.h"
 #include "../DTO/HistorialDTO.h"
+#include "../DTO/MovimientoDTO.h"
+#include "../DTO/RegistroDTO.h"
+#include "../Model/Registro.h"
 
-using std::vector;
 using std::string;
+using std::vector;
 
-class RegistroRepository {
-private:
-    ConexionBD& conexion;
-    string ultimoError;
-
+class RegistroRepository : public RepositoryBase {
 public:
     // Constructor
     explicit RegistroRepository(ConexionBD& conexion);
 
+    std::string nombreTabla() const override { return "Registros"; }
+
+    // Metodos de dominio (Model)
+    bool cargarAbiertoPorBeneficiario(int idBeneficiario, modelo::Registro& resultado);
+    bool registrarEntrada(const modelo::Registro& registro, int& idGenerado);
+    bool guardarSolicitudSalida(const modelo::Registro& registro);
+    bool guardarSalida(const modelo::Registro& registro);
+
     // Registrar la entrada de un vehiculo y marcar su cajon como Ocupado.
-    // Devuelve el id del registro generado.
     bool registrarEntrada(int idVehiculo, int idOperador, int& idRegistro);
 
     // El beneficiario avisa que se va a retirar (marca Solicitud_Salida)
@@ -49,14 +53,11 @@ public:
     // Entradas y salidas del dia actual
     bool obtenerConteosDeHoy(int& entradas, int& salidas);
 
-        // Ultimos movimientos (entradas y salidas), el mas reciente primero
+    // Ultimos movimientos (entradas y salidas), el mas reciente primero
     vector<MovimientoDTO> obtenerUltimosMovimientos(int limite);
 
     // Cantidad de entradas y de salidas registradas hoy
     bool contarMovimientosHoy(int& entradas, int& salidas);
-
-    // Consultar el último error
-    string getUltimoError() const;
 };
 
 #endif

@@ -10,7 +10,7 @@ BeneficiarioController::BeneficiarioController(BeneficiarioService& beneficiario
 
 // Alta
 ResultadoDTO BeneficiarioController::registrar(const BeneficiarioDTO& datos) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -18,7 +18,7 @@ ResultadoDTO BeneficiarioController::registrar(const BeneficiarioDTO& datos) {
 }
 
 ResultadoDTO BeneficiarioController::registrar(const BeneficiarioDTO& datos, const string& contrasena) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -27,7 +27,7 @@ ResultadoDTO BeneficiarioController::registrar(const BeneficiarioDTO& datos, con
 
 // Actualizar datos personales
 ResultadoDTO BeneficiarioController::actualizar(const BeneficiarioDTO& datos) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -37,7 +37,7 @@ ResultadoDTO BeneficiarioController::actualizar(const BeneficiarioDTO& datos) {
 // Renovar el periodo de autorizacion
 ResultadoDTO BeneficiarioController::renovarPeriodo(const string& identificador, const string& periodo,
                                                     const string& inicio, const string& fin) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -46,7 +46,7 @@ ResultadoDTO BeneficiarioController::renovarPeriodo(const string& identificador,
 
 // Baja
 ResultadoDTO BeneficiarioController::darDeBaja(const string& identificador) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -55,7 +55,7 @@ ResultadoDTO BeneficiarioController::darDeBaja(const string& identificador) {
 
 // Reactivar
 ResultadoDTO BeneficiarioController::reactivar(const string& identificador) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -64,7 +64,7 @@ ResultadoDTO BeneficiarioController::reactivar(const string& identificador) {
 
 // Listar todos
 ResultadoDTO BeneficiarioController::listar(vector<BeneficiarioDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }
@@ -73,7 +73,7 @@ ResultadoDTO BeneficiarioController::listar(vector<BeneficiarioDTO>& lista) {
 
 // Consultar uno
 ResultadoDTO BeneficiarioController::consultar(const string& identificador, BeneficiarioDTO& beneficiario) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarBeneficiario);
     if (!permiso.exito) {
         return permiso;
     }
@@ -82,7 +82,7 @@ ResultadoDTO BeneficiarioController::consultar(const string& identificador, Bene
 
 // Vehiculos de un beneficiario
 ResultadoDTO BeneficiarioController::periodoVigente(const string& identificador, bool& vigente) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarBeneficiario);
     if (!permiso.exito) {
         return permiso;
     }
@@ -90,7 +90,7 @@ ResultadoDTO BeneficiarioController::periodoVigente(const string& identificador,
 }
 
 ResultadoDTO BeneficiarioController::consultarVehiculos(const string& identificador, vector<VehiculoDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarVehiculos);
     if (!permiso.exito) {
         return permiso;
     }
@@ -99,7 +99,7 @@ ResultadoDTO BeneficiarioController::consultarVehiculos(const string& identifica
 
 // Registrar un vehiculo
 ResultadoDTO BeneficiarioController::registrarVehiculo(const string& identificador, const VehiculoDTO& datos) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarVehiculos);
     if (!permiso.exito) {
         return permiso;
     }
@@ -108,7 +108,7 @@ ResultadoDTO BeneficiarioController::registrarVehiculo(const string& identificad
 
 // Modificar un vehiculo
 ResultadoDTO BeneficiarioController::actualizarVehiculo(const string& identificador, const VehiculoDTO& datos) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarVehiculos);
     if (!permiso.exito) {
         return permiso;
     }
@@ -117,7 +117,7 @@ ResultadoDTO BeneficiarioController::actualizarVehiculo(const string& identifica
 
 // Cambiar el cajon asignado
 ResultadoDTO BeneficiarioController::cambiarCajon(const string& identificador, int numCajon, const string& zona) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::GestionarBeneficiarios);
     if (!permiso.exito) {
         return permiso;
     }

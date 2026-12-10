@@ -1,28 +1,60 @@
-#ifndef CUENTA_PERFIL_H
-#define CUENTA_PERFIL_H
+#ifndef MODELO_CUENTA_PERFIL_H
+#define MODELO_CUENTA_PERFIL_H
 
 #include <string>
 
-using std::string; //Esto para no poner "std::" cada que declaramos una variable de tipo string
+#include "Entidad.h"
+#include "Enums.h"
 
-class CuentaPerfil {
+namespace modelo {
 
-    protected:
-    int id_cuenta;
-    string estado;
-    string fecha_creacion;
-    string correo;
-    string contrasenaHash;
-    string telefono;
-    string nombre;
-    string apellido;
+// Abstraccion
+// Herencia
+class CuentaPerfil : public Entidad {
+private:
+    std::string nombre;
+    std::string apellido;
+    std::string correo;
+    std::string telefono;
+    std::string fechaCreacion;
+    EstadoCuenta estado = EstadoCuenta::Activo;
 
-    public:
-    //CONTRUCTOR
-    CuentaPerfil(int _id_cuenta, string _estado, string _fecha_creacion, string _correo, string _contrasenaHash, string _telefono, string _nombre, string _apellido);
+    // Clase amiga
+    friend class ModelHydrator;
 
-    virtual ~CuentaPerfil()= default;
+protected:
+    CuentaPerfil(const std::string& nombre, const std::string& apellido,
+                 const std::string& correo, const std::string& telefono);
 
+    void cambiarEstado(EstadoCuenta nuevo) { estado = nuevo; }
+
+public:
+    static bool validarDatosPersonales(const std::string& nombre, const std::string& apellido,
+                                       const std::string& correo, const std::string& telefono,
+                                       std::string& error);
+
+    // Getters
+    const std::string& getNombre() const { return nombre; }
+    const std::string& getApellido() const { return apellido; }
+    const std::string& getCorreo() const { return correo; }
+    const std::string& getTelefono() const { return telefono; }
+    const std::string& getFechaCreacion() const { return fechaCreacion; }
+    EstadoCuenta getEstado() const { return estado; }
+
+    std::string nombreCompleto() const;
+    bool estaActiva() const { return estado == EstadoCuenta::Activo; }
+
+    // Setters
+    bool setDatosPersonales(const std::string& nombre, const std::string& apellido,
+                            const std::string& correo, const std::string& telefono,
+                            std::string& error);
+
+    // Polimorfismo
+    bool validar(std::string& error) const override;
+    virtual std::string rol() const = 0;
+    virtual std::string describirPermisos() const = 0;
 };
+
+}  // namespace modelo
 
 #endif

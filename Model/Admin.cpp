@@ -1,22 +1,44 @@
 #include "Admin.h"
+#include "Validacion.h"
 
-using namespace std;
+namespace modelo {
 
-// Constructor
-Admin::Admin(int id_cuenta, const string& estado, const string& fecha_creacion, const string& correo, const string& contrasenaHash, const string& telefono, const string& nombre, const string& apellido, int id_admin, const string& nivel_acceso)
-    : CuentaPerfil(id_cuenta, estado, fecha_creacion, correo, contrasenaHash, telefono, nombre, apellido), id_admin(id_admin), nivel_acceso(nivel_acceso) {}
-
-// Getters
-int Admin::getIdAdmin() const {
-    return id_admin;
+Admin::Admin(const std::string& usuario, const std::string& nombre, const std::string& apellido,
+             const std::string& correo, const std::string& telefono, const std::string& nivelAcceso)
+    : CuentaPersonal(usuario, nombre, apellido, correo, telefono),
+      nivelAcceso(validacion::recortar(nivelAcceso)) {
 }
 
-string Admin::getNivelAcceso() const {
-    return nivel_acceso;
+bool Admin::setNivelAcceso(const std::string& nivel, std::string& error) {
+    const std::string limpio = validacion::recortar(nivel);
+    if (limpio.empty() || limpio.size() > 30) {
+        error = "El nivel de acceso debe tener entre 1 y 30 caracteres.";
+        return false;
+    }
+    nivelAcceso = limpio;
+    return true;
 }
 
+bool Admin::puede(Accion accion) const {
+    switch (accion) {
+        case Accion::ConsultarOperacion:
+        case Accion::ConsultarBeneficiario:
+        case Accion::GestionarVehiculos:
+        case Accion::CambiarContrasenaPropia:
+        case Accion::GestionarBeneficiarios:
+        case Accion::GestionarCajones:
+        case Accion::ConsultarHistorial:
+        case Accion::ResolverIncidencia:
+        case Accion::RestablecerContrasena:
+            return true;
 
-// Setter
-void Admin::setNivelAcceso(const string& nivel_acceso) {
-    this->nivel_acceso = nivel_acceso;
+        // Operaciones exclusivas de caseta (Operador)
+        case Accion::RegistrarEntrada:
+        case Accion::ConfirmarSalida:
+        case Accion::RegistrarIncidencia:
+            return false;
+    }
+    return false;
 }
+
+}  // namespace modelo

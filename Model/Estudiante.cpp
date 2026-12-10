@@ -1,15 +1,32 @@
 #include "Estudiante.h"
+#include "Validacion.h"
 
-Estudiante::Estudiante(int id_cuenta, const string& estado, const string& fecha_creacion, const string& correo, const string& contrasenaHash, const string& telefono, const string& nombre, const string& apellido, const string& periodoAutorizacion, int idCajon, const string& zona, const string& numBoleta)
-          : Usuario(id_cuenta, estado, fecha_creacion, correo, contrasenaHash, telefono, nombre, apellido, periodoAutorizacion, idCajon, zona),
-      numBoleta(numBoleta) {
+namespace modelo {
 
+Estudiante::Estudiante(const std::string& nombre, const std::string& apellido,
+                       const std::string& correo, const std::string& telefono,
+                       const PeriodoAutorizacion& periodo, int numCajon, const std::string& zona,
+                       const std::string& numBoleta)
+    : Beneficiario(nombre, apellido, correo, telefono, periodo, numCajon, zona),
+      numBoleta(validacion::recortar(numBoleta)) {
 }
 
-string Estudiante::getNumBoleta() const {
-    return numBoleta;
+bool Estudiante::setNumBoleta(const std::string& boleta, std::string& error) {
+    const std::string limpia = validacion::recortar(boleta);
+    if (limpia.empty() || limpia.size() > 20) {
+        error = "La boleta es obligatoria (maximo 20 caracteres).";
+        return false;
+    }
+    numBoleta = limpia;
+    return true;
 }
 
-void Estudiante::setNumBoleta(const string& numBoleta) {
-    this->numBoleta = numBoleta;
+bool Estudiante::validarIdentificador(std::string& error) const {
+    if (numBoleta.empty() || numBoleta.size() > 20) {
+        error = "La boleta es obligatoria (maximo 20 caracteres).";
+        return false;
+    }
+    return true;
 }
+
+}  // namespace modelo

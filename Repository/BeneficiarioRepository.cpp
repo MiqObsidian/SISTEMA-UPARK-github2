@@ -1,5 +1,7 @@
 #include "BeneficiarioRepository.h"
+#include "BeneficiarioFactory.h"
 #include "../Database/Sentencia.h"
+#include "../Model/ModelHydrator.h"
 
 #include <sql.h>
 #include <sqlext.h>
@@ -9,7 +11,151 @@ using namespace std;
 
 // Constructor
 BeneficiarioRepository::BeneficiarioRepository(ConexionBD& conexion)
-    : conexion(conexion) {
+    : RepositoryBase(conexion) {
+}
+
+vector<modelo::Vehiculo> BeneficiarioRepository::cargarVehiculos(int idBeneficiario) {
+    vector<modelo::Vehiculo> lista;
+    if (!conexion.estaConectado()) {
+        return lista;
+    }
+
+    Sentencia consulta(conexion);
+    const string sql =
+        "SELECT Id_Vehiculo, ISNULL(Placas, ''), ISNULL(Fabricante, ''), "
+        "ISNULL(Modelo, ''), ISNULL(Color, ''), ISNULL(Tipo, '') "
+        "FROM Vehiculo WHERE Beneficiario_Id = ?";
+    if (!consulta.preparar(sql)) {
+        return lista;
+    }
+    consulta.bindEntero(1, idBeneficiario);
+    if (!consulta.ejecutar()) {
+        return lista;
+    }
+    while (consulta.siguiente()) {
+        const int idVeh = consulta.leerEntero(1);
+        const string placa = consulta.leerTexto(2);
+        const string marca = consulta.leerTexto(3);
+        const string modelo = consulta.leerTexto(4);
+        const string color = consulta.leerTexto(5);
+        const string tipo = consulta.leerTexto(6);
+        modelo::Vehiculo v(placa, marca, modelo, color, tipo);
+        modelo::ModelHydrator::hidratarVehiculo(v, idVeh, idBeneficiario);
+        lista.push_back(v);
+    }
+    return lista;
+}
+
+std::unique_ptr<modelo::Beneficiario> BeneficiarioRepository::construirModelo(
+    const BeneficiarioDTO& dto, bool conVehiculos) {
+
+    int id = 0;
+    int numCajon = 0;
+    try {
+        id = stoi(dto.idBeneficiario);
+        if (!dto.cajonAsignado.empty()) {
+            numCajon = stoi(dto.cajonAsignado);
+        }
+    } catch (...) {
+        ultimoError = "El id o cajon del beneficiario no es valido.";
+        return nullptr;
+    }
+
+    int idCajon = 0;
+    if (numCajon > 0 && !dto.areaEstacionamiento.empty() && conexion.estaConectado()) {
+        Sentencia s(conexion);
+        const string sqlCajon =
+            "SELECT c.Id_Cajon FROM Cajones c "
+            "INNER JOIN Zonas z ON c.Zona_Id = z.Id_Zona "
+            "WHERE c.Num_cajon = ? AND z.Nombre_Zona = ?";
+        if (s.preparar(sqlCajon)) {
+            s.bindEntero(1, numCajon);
+            s.bindTexto(2, dto.areaEstacionamiento);
+            if (s.ejecutar() && s.siguiente()) {
+                idCajon = s.leerEntero(1);
+            }
+        }
+    }
+
+    vector<modelo::Vehiculo> vehiculos = conVehiculos ? cargarVehiculos(id) : vector<modelo::Vehiculo>{};
+    auto ben = BeneficiarioFactory::crearDesdeBD(
+        id, dto.tipoBeneficiario, dto.estado, dto.fechaCreacion,
+        dto.correo, dto.telefono, dto.nombre, dto.apellido,
+        dto.periodoAutorizacion, dto.periodoInicio, dto.periodoFin,
+        idCajon, numCajon, dto.areaEstacionamiento,
+        dto.identificadorInstitucional, std::move(vehiculos));
+    if (!ben) {
+        ultimoError = "El tipo de beneficiario no es valido.";
+    }
+    return ben;
+}
+
+vector<std::unique_ptr<modelo::Beneficiario>> BeneficiarioRepository::cargarTodos() {
+    vector<std::unique_ptr<modelo::Beneficiario>> resultado;
+    const vector<BeneficiarioDTO> todos = obtenerTodos();
+    for (const BeneficiarioDTO& dto : todos) {
+        auto ben = construirModelo(dto, false);
+        if (ben) {
+            resultado.push_back(std::move(ben));
+        }
+    }
+    return resultado;
+}
+
+std::unique_ptr<modelo::Beneficiario> BeneficiarioRepository::cargarPorIdentificador(
+    const string& identificador) {
+    BeneficiarioDTO dto;
+    if (!buscarPorIdentificador(identificador, dto)) {
+        return nullptr;
+    }
+    return construirModelo(dto, true);
+}
+
+bool BeneficiarioRepository::insertar(const modelo::Beneficiario& b, int& idGenerado) {
+    return insertar(b, b.identificadorInstitucional(), "", idGenerado);
+}
+
+bool BeneficiarioRepository::insertar(const modelo::Beneficiario& b, const string& usuario,
+                                      const string& contrasenaHash, int& idGenerado) {
+    BeneficiarioDTO dto;
+    dto.estado = modelo::aTexto(b.getEstado());
+    dto.correo = b.getCorreo();
+    dto.telefono = b.getTelefono();
+    dto.nombre = b.getNombre();
+    dto.apellido = b.getApellido();
+    dto.periodoAutorizacion = b.getPeriodo().getEtiqueta();
+    dto.periodoInicio = b.getPeriodo().getInicio();
+    dto.periodoFin = b.getPeriodo().getFin();
+    dto.cajonAsignado = (b.getNumCajon() > 0) ? to_string(b.getNumCajon()) : "";
+    dto.areaEstacionamiento = b.getZona();
+    dto.tipoBeneficiario = b.tipoBeneficiario();
+    dto.identificadorInstitucional = b.identificadorInstitucional();
+    return insertar(dto, usuario, contrasenaHash, idGenerado);
+}
+
+bool BeneficiarioRepository::actualizar(const modelo::Beneficiario& b) {
+    BeneficiarioDTO dto;
+    dto.idBeneficiario = to_string(b.getId());
+    dto.estado = modelo::aTexto(b.getEstado());
+    dto.correo = b.getCorreo();
+    dto.telefono = b.getTelefono();
+    dto.nombre = b.getNombre();
+    dto.apellido = b.getApellido();
+    dto.periodoAutorizacion = b.getPeriodo().getEtiqueta();
+    return actualizar(dto);
+}
+
+bool BeneficiarioRepository::guardarEstado(const modelo::Beneficiario& b) {
+    return cambiarEstado(b.getId(), modelo::aTexto(b.getEstado()));
+}
+
+bool BeneficiarioRepository::guardarPeriodo(const modelo::Beneficiario& b) {
+    return renovarPeriodo(b.getId(), b.getPeriodo().getEtiqueta(),
+                          b.getPeriodo().getInicio(), b.getPeriodo().getFin());
+}
+
+bool BeneficiarioRepository::guardarCajon(const modelo::Beneficiario& b) {
+    return cambiarCajon(b.getId(), b.getNumCajon(), b.getZona());
 }
 
 // Obtener todos los beneficiarios
@@ -53,8 +199,8 @@ vector<BeneficiarioDTO> BeneficiarioRepository::obtenerTodos() {
         "cp.nombre, "
         "cp.apellido, "
         "b.Periodo, "
-        "ISNULL(CONVERT(VARCHAR(20), c.Num_cajon), ''), "
-        "ISNULL(z.Nombre_Zona, ''), "
+        "CONVERT(VARCHAR(20), c.Num_cajon), "
+        "z.Nombre_Zona, "
         "b.Tipo_Beneficiario, "
         "COALESCE(e.Num_Boleta, d.Num_Empleado, ''), "
         "CONVERT(VARCHAR(10), b.Periodo_Inicio, 120), "
@@ -62,7 +208,7 @@ vector<BeneficiarioDTO> BeneficiarioRepository::obtenerTodos() {
         "FROM Beneficiario b "
         "INNER JOIN CuentaPerfil cp "
         "ON b.Id_Beneficiario = cp.id_cuenta "
-        "LEFT JOIN Cajones c "
+        "INNER JOIN Cajones c "
         "ON b.Cajon_Id = c.Id_Cajon "
         "LEFT JOIN Zonas z "
         "ON c.Zona_Id = z.Id_Zona "
@@ -279,7 +425,7 @@ bool BeneficiarioRepository::buscarPorIdentificador(const string& identificador,
         "cp.nombre, "
         "cp.apellido, "
         "ISNULL(b.Periodo, ''), "
-        "ISNULL(CONVERT(VARCHAR(20), c.Num_cajon), ''), "
+        "CONVERT(VARCHAR(20), c.Num_cajon), "
         "ISNULL(z.Nombre_Zona, ''), "
         "ISNULL(b.Tipo_Beneficiario, ''), "
         "COALESCE(e.Num_Boleta, d.Num_Empleado, ''), "
@@ -287,7 +433,7 @@ bool BeneficiarioRepository::buscarPorIdentificador(const string& identificador,
         "ISNULL(CONVERT(VARCHAR(10), b.Periodo_Fin, 120), '') "
         "FROM Beneficiario b "
         "INNER JOIN CuentaPerfil cp ON b.Id_Beneficiario = cp.id_cuenta "
-        "LEFT JOIN Cajones c ON b.Cajon_Id = c.Id_Cajon "
+        "INNER JOIN Cajones c ON b.Cajon_Id = c.Id_Cajon "
         "LEFT JOIN Zonas z ON c.Zona_Id = z.Id_Zona "
         "LEFT JOIN Estudiante e ON b.Id_Beneficiario = e.Id_Beneficiario "
         "LEFT JOIN DocenteProfesor d ON b.Id_Beneficiario = d.Id_Beneficiario "
@@ -348,10 +494,7 @@ bool BeneficiarioRepository::insertar(const BeneficiarioDTO& beneficiario, const
 
     const string estado = beneficiario.estado.empty() ? "Activo" : beneficiario.estado;
 
-    // Todo en una transaccion: si algo falla (XACT_ABORT), se revierte completo.
-    // SET NOCOUNT ON evita resultados de "filas afectadas" antes del SELECT final.
-    // Sin fechas/cajon explicitos, asigna el periodo correspondiente y el primer cajon libre.
-        const string sql =
+    const string sql =
         "SET NOCOUNT ON; "
         "SET XACT_ABORT ON; "
         "BEGIN TRAN; "
@@ -404,15 +547,15 @@ bool BeneficiarioRepository::insertar(const BeneficiarioDTO& beneficiario, const
         "END "
         "INSERT INTO CuentaPerfil (estado, fecha_creacion, correo, Usuario, Contrasena_Hash, "
         "telefono, nombre, apellido, tipo_cuenta) "
-        "VALUES (?, CAST(SYSDATETIME() AS DATE), ?, ?, ?, ?, ?, ?, 'Beneficiario'); " // 6 a 12
+        "VALUES (?, CAST(SYSDATETIME() AS DATE), ?, ?, ?, ?, ?, ?, 'Beneficiario'); "
         "DECLARE @id INT = SCOPE_IDENTITY(); "
         "INSERT INTO Beneficiario (Id_Beneficiario, Periodo, Periodo_Inicio, "
         "Periodo_Fin, Tipo_Beneficiario, Cajon_Id) "
-        "VALUES (@id, @periodoAlta, @inicioAlta, @finAlta, ?, @cajon); "          // 13
-        "IF ? = 'Estudiante' "                                                    // 14
-        "INSERT INTO Estudiante (Id_Beneficiario, Num_Boleta) VALUES (@id, ?); "  // 15
+        "VALUES (@id, @periodoAlta, @inicioAlta, @finAlta, ?, @cajon); "
+        "IF ? = 'Estudiante' "
+        "INSERT INTO Estudiante (Id_Beneficiario, Num_Boleta) VALUES (@id, ?); "
         "ELSE "
-        "INSERT INTO DocenteProfesor (Id_Beneficiario, Num_Empleado) VALUES (@id, ?); " // 16
+        "INSERT INTO DocenteProfesor (Id_Beneficiario, Num_Empleado) VALUES (@id, ?); "
         "COMMIT; "
         "SELECT @id;";
 
@@ -688,9 +831,4 @@ bool BeneficiarioRepository::cambiarCajon(int idBeneficiario, int numCajon, cons
     }
 
     return true;
-}
-
-// Obtener el ultimo error del repositorio.
-string BeneficiarioRepository::getUltimoError() const {
-    return ultimoError;
 }

@@ -10,7 +10,7 @@ DashboardController::DashboardController(DashboardService& servicio, const Sesio
 
 // Resumen del dia
 ResultadoDTO DashboardController::resumen(ResumenDTO& resumen) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -19,7 +19,7 @@ ResultadoDTO DashboardController::resumen(ResumenDTO& resumen) {
 
 // Ultimos movimientos
 ResultadoDTO DashboardController::ultimosMovimientos(int cantidad, vector<MovimientoDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }

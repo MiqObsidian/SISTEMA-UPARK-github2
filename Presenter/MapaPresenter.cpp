@@ -222,43 +222,56 @@ void actualizarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
     mostrarZona(pagina, porZona, capacidadesPorZona);
 }
 
+void conectarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
+                  bool permiteEditar);
+
+// Implementacion de MapaPresenter sobre PresenterBase
 }
 
-void conectarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
-                  bool permiteEditar) {
+MapaPresenter::MapaPresenter(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina, bool permiteEditar)
+    : PresenterBase(backend, ventana),
+      pagina(pagina),
+      permiteEditar(permiteEditar),
+      cajonesPorZona(std::make_shared<QMap<QString, std::vector<CajonDTO>>>()),
+      capacidadesPorZona(std::make_shared<QMap<QString, int>>()) {
+}
+
+void MapaPresenter::enlazarSenales() {
     if (!pagina) return;
 
-    auto cajonesPorZona = std::make_shared<QMap<QString, std::vector<CajonDTO>>>();
-    auto capacidadesPorZona = std::make_shared<QMap<QString, int>>();
-    auto recargar = [&backend, ventana, pagina, cajonesPorZona, capacidadesPorZona](const QString&) {
-        actualizarMapa(backend, ventana, pagina, *cajonesPorZona, *capacidadesPorZona);
+    Aplicacion* appBackend = &backend;
+    BaseWindow* win = ventana;
+    ZonasPage* pag = pagina;
+    auto porZona = cajonesPorZona;
+    auto caps = capacidadesPorZona;
+
+    auto recargar = [appBackend, win, pag, porZona, caps](const QString&) {
+        actualizarMapa(*appBackend, win, pag, *porZona, *caps);
     };
-    QObject::connect(pagina, &ZonasPage::actualizarMapaRequested, pagina,
-                     [recargar, pagina] { recargar(pagina->zonaSeleccionada()); });
     QObject::connect(pagina, &ZonasPage::zonaCambiada, pagina,
-                     [pagina, cajonesPorZona, capacidadesPorZona](const QString&) {
-        mostrarZona(pagina, *cajonesPorZona, *capacidadesPorZona);
+                     [pag, porZona, caps](const QString&) {
+        mostrarZona(pag, *porZona, *caps);
     });
 
     if (permiteEditar) {
         QObject::connect(pagina, &ZonasPage::editarEstadoRequested, pagina,
-                         [&backend, ventana, pagina, cajonesPorZona, recargar](int idCajon) {
-            const QString zona = pagina->zonaSeleccionada();
-            const auto cajones = cajonesPorZona->value(zona);
+                         [appBackend, win, pag, porZona, recargar](int idCajon) {
+            const QString zona = pag->zonaSeleccionada();
+            const auto cajones = porZona->value(zona);
             const auto it = std::find_if(cajones.begin(), cajones.end(), [idCajon](const CajonDTO& cajon) {
                 return QString::fromStdString(cajon.idCajon).toInt() == idCajon;
             });
             if (it == cajones.end()) {
-                if (ventana) ventana->mostrarMensaje("No se encontró el cajón seleccionado. Actualiza el mapa e inténtalo de nuevo.", true);
+                if (win) win->mostrarMensaje("No se encontró el cajón seleccionado. Actualiza el mapa e inténtalo de nuevo.", true);
                 return;
             }
 
             if (it->estado == "Ocupado") {
-                if (ventana) ventana->mostrarMensaje("Un cajón ocupado no puede cambiarse manualmente de estado.", true);
+                if (win) win->mostrarMensaje("Un cajón ocupado no puede cambiarse manualmente de estado.", true);
                 return;
             }
             if (it->estado != "Libre" && it->estado != "Deshabilitado") {
-                if (ventana) ventana->mostrarMensaje("El estado del cajón no permite realizar este cambio.", true);
+                if (win) win->mostrarMensaje("El estado del cajón no permite realizar este cambio.", true);
                 return;
             }
             const std::string nuevoEstado = it->estado == "Libre" ? "Deshabilitado" : "Libre";
@@ -270,62 +283,62 @@ void conectarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
             modal.tonoNota = "aviso";
             modal.nota = "Los cajones ocupados no pueden modificarse.";
             modal.botones = {{"Cancelar", "chip"}, {"Confirmar cambio", "primario"}};
-            if (ventana) {
-                ventana->mostrarModal(modal, [&backend, ventana, recargar, zona, cajon = *it, nuevoEstado](int boton) {
+            if (win) {
+                win->mostrarModal(modal, [appBackend, win, recargar, zona, cajon = *it, nuevoEstado](int boton) {
                     if (boton != 1) return;
                     const int numero = QString::fromStdString(cajon.numCajon).toInt();
-                    const ResultadoDTO resultado = backend.cajones().cambiarEstado(
+                    const ResultadoDTO resultado = appBackend->cajones().cambiarEstado(
                         numero, cajon.zona, nuevoEstado);
                     if (!resultado.exito) {
-                        ventana->mostrarMensaje(aTexto(resultado.mensaje), true);
+                        win->mostrarMensaje(aTexto(resultado.mensaje), true);
                         return;
                     }
-                    ventana->mostrarMensaje(aTexto(resultado.mensaje));
+                    win->mostrarMensaje(aTexto(resultado.mensaje));
                     recargar(zona);
                 });
             }
         });
 
         QObject::connect(pagina, &ZonasPage::editarDistribucionRequested, pagina,
-                         [&backend, ventana, pagina, cajonesPorZona, recargar](int idCajon) {
+                         [appBackend, win, pag, porZona, recargar](int idCajon) {
             if (idCajon <= 0) {
-                if (ventana) ventana->mostrarMensaje("Selecciona un cajón para editar su ubicación.", true);
+                if (win) win->mostrarMensaje("Selecciona un cajón para editar su ubicación.", true);
                 return;
             }
-            const QString zona = pagina->zonaSeleccionada();
-            const auto cajones = cajonesPorZona->value(zona);
+            const QString zona = pag->zonaSeleccionada();
+            const auto cajones = porZona->value(zona);
             const auto it = std::find_if(cajones.begin(), cajones.end(), [idCajon](const CajonDTO& cajon) {
                 return QString::fromStdString(cajon.idCajon).toInt() == idCajon;
             });
             if (it == cajones.end()) {
-                if (ventana) ventana->mostrarMensaje("No se encontró el cajón seleccionado. Actualiza el mapa e inténtalo de nuevo.", true);
+                if (win) win->mostrarMensaje("No se encontró el cajón seleccionado. Actualiza el mapa e inténtalo de nuevo.", true);
                 return;
             }
             if (it->estado == "Ocupado") {
-                if (ventana) ventana->mostrarMensaje("No se puede cambiar la ubicación de un cajón ocupado.", true);
+                if (win) win->mostrarMensaje("No se puede cambiar la ubicación de un cajón ocupado.", true);
                 return;
             }
 
             Ubicacion ubicacion{aTexto(it->seccion).trimmed(), it->fila};
-            if (!pedirUbicacion(ventana, "Editar ubicación del cajón", "Guardar ubicación", ubicacion.seccion,
+            if (!pedirUbicacion(win, "Editar ubicación del cajón", "Guardar ubicación", ubicacion.seccion,
                                 ubicacion.fila, ubicacion))
                 return;
-            const ResultadoDTO resultado = backend.cajones().cambiarUbicacion(
+            const ResultadoDTO resultado = appBackend->cajones().cambiarUbicacion(
                 idCajon, ubicacion.seccion.toLocal8Bit().toStdString(), ubicacion.fila);
             if (!resultado.exito) {
-                if (ventana) ventana->mostrarMensaje(aTexto(resultado.mensaje), true);
+                if (win) win->mostrarMensaje(aTexto(resultado.mensaje), true);
                 return;
             }
-            if (ventana) ventana->mostrarMensaje(aTexto(resultado.mensaje));
+            if (win) win->mostrarMensaje(aTexto(resultado.mensaje));
             recargar(zona);
         });
 
         QObject::connect(pagina, &ZonasPage::agregarCajonRequested, pagina,
-                         [&backend, ventana, recargar, cajonesPorZona](const QString& zona) {
-            if (!ventana) return;
+                         [appBackend, win, recargar, porZona](const QString& zona) {
+            if (!win) return;
             QString seccionInicial = "A";
             int filaInicial = 1;
-            const auto actuales = cajonesPorZona->value(zona);
+            const auto actuales = porZona->value(zona);
             for (const CajonDTO& cajon : actuales) {
                 const QString seccionActual = aTexto(cajon.seccion).trimmed();
                 if (seccionActual > seccionInicial ||
@@ -335,7 +348,7 @@ void conectarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
                 }
             }
             Ubicacion ubicacion{seccionInicial, filaInicial};
-            if (!pedirUbicacion(ventana, "Ubicación del nuevo cajón", "Continuar", ubicacion.seccion,
+            if (!pedirUbicacion(win, "Ubicación del nuevo cajón", "Continuar", ubicacion.seccion,
                                 ubicacion.fila, ubicacion))
                 return;
             ModalSpec modal;
@@ -346,22 +359,33 @@ void conectarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
             modal.nota = "La zona no puede superar su capacidad configurada.";
             modal.tonoNota = "aviso";
             modal.botones = {{"Cancelar", "chip"}, {"Agregar cajón", "primario"}};
-            ventana->mostrarModal(modal, [&backend, ventana, recargar, zona, ubicacion](int boton) {
+            win->mostrarModal(modal, [appBackend, win, recargar, zona, ubicacion](int boton) {
                 if (boton != 1) return;
-                const ResultadoDTO resultado = backend.cajones().agregar(
+                const ResultadoDTO resultado = appBackend->cajones().agregar(
                     zona.toLocal8Bit().toStdString(),
                     ubicacion.seccion.toLocal8Bit().toStdString(),
                     ubicacion.fila);
                 if (!resultado.exito) {
-                    ventana->mostrarMensaje(aTexto(resultado.mensaje), true);
+                    win->mostrarMensaje(aTexto(resultado.mensaje), true);
                     return;
                 }
-                ventana->mostrarMensaje(aTexto(resultado.mensaje));
+                win->mostrarMensaje(aTexto(resultado.mensaje));
                 recargar(zona);
             });
         });
 
+        QObject::connect(pagina, &ZonasPage::actualizarMapaRequested, pagina,
+                         [recargar, pag] { recargar(pag->zonaSeleccionada()); });
     }
+}
 
+void MapaPresenter::cargar() {
+    if (!pagina) return;
     actualizarMapa(backend, ventana, pagina, *cajonesPorZona, *capacidadesPorZona);
+}
+
+void conectarMapa(Aplicacion& backend, BaseWindow* ventana, ZonasPage* pagina,
+                  bool permiteEditar) {
+    MapaPresenter presenter(backend, ventana, pagina, permiteEditar);
+    presenter.conectar();
 }

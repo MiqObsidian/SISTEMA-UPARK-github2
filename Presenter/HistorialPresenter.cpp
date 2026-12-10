@@ -6,13 +6,15 @@
 
 namespace {
 
-QString aTexto(const std::string& texto) {
+QString textoLocal(const std::string& texto) {
     return QString::fromLocal8Bit(texto.c_str());
 }
 
-void cargarHistorial(Aplicacion& backend, HistorialPage* pagina,
+void cargarHistorial(Aplicacion& backend, BaseWindow* ventana, HistorialPage* pagina,
                      const FiltrosHistorial& filtros) {
-    BaseWindow* ventana = BaseWindow::de(pagina);
+    if (!pagina) return;
+    if (!ventana) ventana = BaseWindow::de(pagina);
+
     std::vector<HistorialDTO> historial;
     const ResultadoDTO resultado = backend.acceso().consultarHistorialPorFiltros(
         filtros.fecha.toString("yyyy-MM-dd").toStdString(),
@@ -22,35 +24,51 @@ void cargarHistorial(Aplicacion& backend, HistorialPage* pagina,
         historial);
 
     if (!resultado.exito) {
-        if (ventana) ventana->mostrarMensaje(aTexto(resultado.mensaje), true);
+        if (ventana) ventana->mostrarMensaje(textoLocal(resultado.mensaje), true);
         return;
     }
 
     QVector<AccesoFila> filas;
     filas.reserve(static_cast<int>(historial.size()));
     for (const HistorialDTO& registro : historial) {
-        filas.append({aTexto(registro.nombreBeneficiario),
-                      aTexto(registro.identificadorInstitucional),
-                      aTexto(registro.placa),
-                      aTexto(registro.horaEntrada),
-                      aTexto(registro.horaSalida),
-                      aTexto(registro.fecha)});
+        filas.append({textoLocal(registro.nombreBeneficiario),
+                      textoLocal(registro.identificadorInstitucional),
+                      textoLocal(registro.placa),
+                      textoLocal(registro.horaEntrada),
+                      textoLocal(registro.horaSalida),
+                      textoLocal(registro.fecha)});
     }
     pagina->setRegistros(filas);
 }
 
+}  // namespace
+
+HistorialPresenter::HistorialPresenter(Aplicacion& backend, BaseWindow* ventana, HistorialPage* pagina)
+    : PresenterBase(backend, ventana), pagina(pagina) {
 }
 
-void conectarHistorial(Aplicacion& backend, HistorialPage* pagina) {
+void HistorialPresenter::enlazarSenales() {
+    if (!pagina) return;
+    Aplicacion* appBackend = &backend;
+    BaseWindow* win = ventana;
+    HistorialPage* pag = pagina;
+    QObject::connect(pagina, &HistorialPage::filtrosCambiados, pagina,
+                     [appBackend, win, pag](const FiltrosHistorial& filtros) {
+        cargarHistorial(*appBackend, win, pag, filtros);
+    });
+}
+
+void HistorialPresenter::cargar() {
+    if (!pagina) return;
     std::vector<std::string> zonas;
     std::vector<std::string> operadores;
     std::vector<std::string> turnos;
     const ResultadoDTO resultado = backend.acceso().consultarOpcionesHistorial(
         zonas, operadores, turnos);
 
-    BaseWindow* ventana = BaseWindow::de(pagina);
+    BaseWindow* win = ventana ? ventana : BaseWindow::de(pagina);
     if (!resultado.exito) {
-        if (ventana) ventana->mostrarMensaje(aTexto(resultado.mensaje), true);
+        if (win) win->mostrarMensaje(aTexto(resultado.mensaje), true);
         return;
     }
 
@@ -62,9 +80,10 @@ void conectarHistorial(Aplicacion& backend, HistorialPage* pagina) {
     for (const std::string& turno : turnos) turnosQt.append(aTexto(turno));
     pagina->setOpcionesFiltros(zonasQt, operadoresQt, turnosQt);
 
-    QObject::connect(pagina, &HistorialPage::filtrosCambiados, pagina,
-                     [&backend, pagina](const FiltrosHistorial& filtros) {
-        cargarHistorial(backend, pagina, filtros);
-    });
-    cargarHistorial(backend, pagina, pagina->filtros());
+    cargarHistorial(backend, win, pagina, pagina->filtros());
+}
+
+void conectarHistorial(Aplicacion& backend, HistorialPage* pagina) {
+    HistorialPresenter presenter(backend, BaseWindow::de(pagina), pagina);
+    presenter.conectar();
 }

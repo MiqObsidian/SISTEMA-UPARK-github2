@@ -1,79 +1,81 @@
 #include "AuthService.h"
 #include "PasswordHasher.h"
+#include "ServiceUtil.h"
 
 using namespace std;
+using util::resultado;
 
 static const size_t LONGITUD_MINIMA = 8;
 static const string MENSAJE_CREDENCIALES = "Usuario o contrasena incorrectos.";
-
-// Crea un ResultadoDTO
-static ResultadoDTO resultado(bool exito, const string& mensaje, const string& dato = "") {
-    ResultadoDTO r;
-    r.exito = exito;
-    r.mensaje = mensaje;
-    r.dato = dato;
-    return r;
-}
 
 // Constructor
 AuthService::AuthService(CuentaRepository& cuentas)
     : cuentas(cuentas) {
 }
 
-// Quita el prefijo "[SQLSTATE] [Microsoft][ODBC...]" y deja el mensaje final
 string AuthService::limpiarError(const string& error) {
-    size_t pos = error.rfind(']');
-    string texto = (pos == string::npos) ? error : error.substr(pos + 1);
-
-    size_t inicio = texto.find_first_not_of(" \n\r\t");
-    size_t fin = texto.find_last_not_of(" \n\r\t");
-    if (inicio == string::npos) {
-        return error;
-    }
-    return texto.substr(inicio, fin - inicio + 1);
+    return util::limpiarError(error);
 }
 
-// Iniciar sesion
-ResultadoDTO AuthService::iniciarSesion(const string& usuario, const string& contrasena, CuentaDTO& cuenta) {
-
+// Iniciar sesion devolviendo entidad polimorfica (Admin u Operador)
+ResultadoDTO AuthService::iniciarSesion(const string& usuario, const string& contrasena,
+                                        std::unique_ptr<modelo::CuentaPersonal>& cuentaOut) {
+    cuentaOut.reset();
     if (usuario.empty() || contrasena.empty()) {
         return resultado(false, "Debe indicar usuario y contrasena.");
     }
 
-    CuentaDTO encontrada;
-    if (!cuentas.buscarPorUsuario(usuario, encontrada)) {
-        // Usuario inexistente: mismo mensaje que contrasena incorrecta,
-        // para no revelar que usuarios existen.
+    auto encontrada = cuentas.cargarPorUsuario(usuario);
+    if (!encontrada) {
         if (cuentas.getUltimoError().rfind("No existe una cuenta", 0) == 0) {
             return resultado(false, MENSAJE_CREDENCIALES, "CREDENCIALES");
         }
         return resultado(false, limpiarError(cuentas.getUltimoError()));
     }
 
-    if (!PasswordHasher::verificar(contrasena, encontrada.contrasenaHash)) {
+    // Verificacion delegada a CuentaPersonal usando la interfaz IVerificadorHash:
+    // el hash nunca sale del objeto de dominio.
+    const VerificadorPasswordHasher verificador;
+    if (!encontrada->verificarContrasena(verificador, contrasena)) {
         return resultado(false, MENSAJE_CREDENCIALES, "CREDENCIALES");
     }
 
-    // El estado se revisa despues de la contrasena: no se revela el estado
-    // de una cuenta a quien no conoce su contrasena.
-    if (encontrada.estado != "Activo") {
+    if (!encontrada->estaActiva()) {
         return resultado(false, "La cuenta no esta activa.");
     }
 
-    encontrada.contrasenaHash.clear();   // El hash nunca sale del Service
-    cuenta = encontrada;
+    const string rol = encontrada->rol();
+    cuentaOut = std::move(encontrada);
+    return resultado(true, "Inicio de sesion correcto.", rol);
+}
 
-    return resultado(true, "Inicio de sesion correcto.", encontrada.rol);
+// Sobrecarga de compatibilidad con CuentaDTO
+ResultadoDTO AuthService::iniciarSesion(const string& usuario, const string& contrasena, CuentaDTO& cuenta) {
+    std::unique_ptr<modelo::CuentaPersonal> modeloCuenta;
+    const ResultadoDTO r = iniciarSesion(usuario, contrasena, modeloCuenta);
+    if (!r.exito || !modeloCuenta) {
+        return r;
+    }
+
+    cuenta.idCuenta = to_string(modeloCuenta->getId());
+    cuenta.usuario = modeloCuenta->getUsuario();
+    cuenta.contrasenaHash.clear();
+    cuenta.estado = modelo::aTexto(modeloCuenta->getEstado());
+    cuenta.nombre = modeloCuenta->getNombre();
+    cuenta.apellido = modeloCuenta->getApellido();
+    cuenta.correo = modeloCuenta->getCorreo();
+    cuenta.telefono = modeloCuenta->getTelefono();
+    cuenta.rol = modeloCuenta->rol();
+    return r;
 }
 
 // Establecer una contrasena
 ResultadoDTO AuthService::establecerContrasena(int idCuenta, const string& contrasenaNueva) {
-
     if (contrasenaNueva.size() < LONGITUD_MINIMA) {
         return resultado(false, "La contrasena debe tener al menos 8 caracteres.");
     }
 
-    string hash = PasswordHasher::hashear(contrasenaNueva);
+    const string hash = PasswordHasher::hashear(contrasenaNueva);
     if (hash.empty()) {
         return resultado(false, "No se pudo generar el hash de la contrasena.");
     }
@@ -87,12 +89,11 @@ ResultadoDTO AuthService::establecerContrasena(int idCuenta, const string& contr
 
 // Cambiar la contrasena (requiere la actual)
 ResultadoDTO AuthService::cambiarContrasena(const string& usuario, const string& contrasenaActual, const string& contrasenaNueva) {
-
-    CuentaDTO cuenta;
-    if (!cuentas.buscarPorUsuario(usuario, cuenta) ||
-        !PasswordHasher::verificar(contrasenaActual, cuenta.contrasenaHash)) {
+    auto cuenta = cuentas.cargarPorUsuario(usuario);
+    const VerificadorPasswordHasher verificador;
+    if (!cuenta || !cuenta->verificarContrasena(verificador, contrasenaActual)) {
         return resultado(false, MENSAJE_CREDENCIALES);
     }
 
-    return establecerContrasena(stoi(cuenta.idCuenta), contrasenaNueva);
+    return establecerContrasena(cuenta->getId(), contrasenaNueva);
 }

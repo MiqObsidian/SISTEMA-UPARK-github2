@@ -10,7 +10,7 @@ IncidenciaController::IncidenciaController(IncidenciaService& servicio, const Se
 
 // Registrar una incidencia
 ResultadoDTO IncidenciaController::registrar(IncidenciaDTO datos) {
-    ResultadoDTO permiso = ctrl::exigirOperador(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::RegistrarIncidencia);
     if (!permiso.exito) {
         return permiso;
     }
@@ -23,7 +23,7 @@ ResultadoDTO IncidenciaController::registrar(IncidenciaDTO datos) {
 
 // Consultar una incidencia
 ResultadoDTO IncidenciaController::consultar(int idIncidencia, IncidenciaDTO& incidencia) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -32,7 +32,7 @@ ResultadoDTO IncidenciaController::consultar(int idIncidencia, IncidenciaDTO& in
 
 // Listar por estado
 ResultadoDTO IncidenciaController::listarPorEstado(const string& estado, vector<IncidenciaDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -41,7 +41,7 @@ ResultadoDTO IncidenciaController::listarPorEstado(const string& estado, vector<
 
 // Resolver
 ResultadoDTO IncidenciaController::resolver(int idIncidencia) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ResolverIncidencia);
     if (!permiso.exito) {
         return permiso;
     }
@@ -50,7 +50,7 @@ ResultadoDTO IncidenciaController::resolver(int idIncidencia) {
 
 // Reabrir
 ResultadoDTO IncidenciaController::reabrir(int idIncidencia) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ResolverIncidencia);
     if (!permiso.exito) {
         return permiso;
     }

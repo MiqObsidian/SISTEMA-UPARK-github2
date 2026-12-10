@@ -1,23 +1,27 @@
 #ifndef VEHICULO_REPOSITORY_H
 #define VEHICULO_REPOSITORY_H
 
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "../Database/ConexionBD.h"
+#include "RepositoryBase.h"
 #include "../DTO/VehiculoDTO.h"
+#include "../Model/Vehiculo.h"
 
-using std::vector;
 using std::string;
+using std::vector;
 
-class VehiculoRepository {
-private:
-    ConexionBD& conexion;
-    string ultimoError;
-
+class VehiculoRepository : public RepositoryBase {
 public:
     // Constructor
     explicit VehiculoRepository(ConexionBD& conexion);
+
+    std::string nombreTabla() const override { return "Vehiculo"; }
+
+    // Metodos de dominio (Model)
+    vector<modelo::Vehiculo> cargarPorBeneficiario(int idBeneficiario);
+    bool insertar(const modelo::Vehiculo& vehiculo, int idBeneficiario, int& idGenerado);
+    bool actualizar(const modelo::Vehiculo& vehiculo, int idBeneficiario);
 
     // Insertar un vehiculo (maximo 3 por beneficiario). Devuelve el id generado.
     bool insertar(const VehiculoDTO& vehiculo, int& idGenerado);
@@ -30,9 +34,6 @@ public:
 
     // Modificar los datos de un vehiculo (idVehiculo e idBeneficiario del DTO)
     bool actualizar(const VehiculoDTO& vehiculo);
-
-    // Consultar el último error
-    string getUltimoError() const;
 };
 
 #endif

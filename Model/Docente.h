@@ -1,25 +1,39 @@
-#ifndef DOCENTE_H
-#define DOCENTE_H
+#ifndef MODELO_DOCENTE_H
+#define MODELO_DOCENTE_H
 
 #include <string>
-#include "Usuario.h"
+#include "Beneficiario.h"
 
-using std::string;
+namespace modelo {
 
-class Docente : public Usuario {
+// Herencia
+class Docente : public Beneficiario {
 private:
-    string numEmpleado;
+    std::string numEmpleado;
+
+    // Clase amiga
+    friend class ModelHydrator;
 
 public:
-    // Constructores
-    Docente(int id_cuenta, const string& estado, const string& fecha_creacion, const string& correo, const string& contrasenaHash, const string& telefono, const string& nombre, const string& apellido, const string& periodoAutorizacion, int idCajon, const string& zona, const string& numEmpleado);
+    Docente(const std::string& nombre, const std::string& apellido,
+            const std::string& correo, const std::string& telefono,
+            const PeriodoAutorizacion& periodo, int numCajon, const std::string& zona,
+            const std::string& numEmpleado);
 
-    // Getter
-    string getNumEmpleado() const;
+    // Getters
+    const std::string& getNumEmpleado() const { return numEmpleado; }
 
+    // Setters
+    bool setNumEmpleado(const std::string& empleado, std::string& error);
 
-    //Setter
-    void setNumEmpleado(const string& numEmpleado);
+    // Polimorfismo
+    std::string tipoEntidad() const override { return "Docente"; }
+    std::string rol() const override { return "Docente"; }
+    std::string tipoBeneficiario() const override { return "Docente"; }
+    const std::string& identificadorInstitucional() const override { return numEmpleado; }
+    bool validarIdentificador(std::string& error) const override;
 };
+
+}  // namespace modelo
 
 #endif

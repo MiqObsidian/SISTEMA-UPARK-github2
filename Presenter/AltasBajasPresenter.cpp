@@ -11,16 +11,17 @@
 
 namespace {
 
-QString aTexto(const std::string& texto) {
+QString textoLocal(const std::string& texto) {
     return QString::fromLocal8Bit(texto.c_str());
 }
 
 void cargarBeneficiarios(Aplicacion& backend, BaseWindow* ventana, AltasBajasPage* pagina) {
+    if (!pagina) return;
     std::vector<BeneficiarioDTO> beneficiarios;
     const ResultadoDTO resultado = backend.beneficiarios().listar(beneficiarios);
     if (!resultado.exito) {
         pagina->setBeneficiarios({});
-        if (ventana) ventana->mostrarMensaje(aTexto(resultado.mensaje), true);
+        if (ventana) ventana->mostrarMensaje(textoLocal(resultado.mensaje), true);
         return;
     }
 
@@ -30,7 +31,7 @@ void cargarBeneficiarios(Aplicacion& backend, BaseWindow* ventana, AltasBajasPag
         if (beneficiario.tipoBeneficiario != tipo) continue;
 
         bool idValido = false;
-        const int id = aTexto(beneficiario.idBeneficiario).toInt(&idValido);
+        const int id = textoLocal(beneficiario.idBeneficiario).toInt(&idValido);
         if (!idValido || id <= 0) {
             pagina->setBeneficiarios({});
             if (ventana)
@@ -40,9 +41,9 @@ void cargarBeneficiarios(Aplicacion& backend, BaseWindow* ventana, AltasBajasPag
 
         BeneficiarioFila fila;
         fila.idBeneficiario = id;
-        fila.identificador = aTexto(beneficiario.identificadorInstitucional);
-        fila.nombre = aTexto(beneficiario.nombre + " " + beneficiario.apellido).trimmed();
-        fila.correo = aTexto(beneficiario.correo);
+        fila.identificador = textoLocal(beneficiario.identificadorInstitucional);
+        fila.nombre = textoLocal(beneficiario.nombre + " " + beneficiario.apellido).trimmed();
+        fila.correo = textoLocal(beneficiario.correo);
         fila.activo = beneficiario.estado == "Activo";
         filas.append(fila);
     }
@@ -50,25 +51,39 @@ void cargarBeneficiarios(Aplicacion& backend, BaseWindow* ventana, AltasBajasPag
     pagina->setBeneficiarios(filas);
 }
 
+}  // namespace
+
+AltasBajasPresenter::AltasBajasPresenter(Aplicacion& backend, BaseWindow* ventana, AltasBajasPage* pagina)
+    : PresenterBase(backend, ventana), pagina(pagina) {
 }
 
-void conectarAltasBajas(Aplicacion& backend, BaseWindow* ventana, AltasBajasPage* pagina) {
+void AltasBajasPresenter::enlazarSenales() {
     if (!pagina) return;
+    Aplicacion* appBackend = &backend;
+    BaseWindow* win = ventana;
+    AltasBajasPage* pag = pagina;
 
     QObject::connect(pagina, &AltasBajasPage::tipoCambiado, pagina,
-                     [&backend, ventana, pagina](const QString&) {
-        cargarBeneficiarios(backend, ventana, pagina);
+                     [appBackend, win, pag](const QString&) {
+        cargarBeneficiarios(*appBackend, win, pag);
     });
 
     QObject::connect(pagina, &AltasBajasPage::cambiarEstadoRequested, pagina,
-                     [&backend, ventana, pagina](const QString& identificador, bool activar) {
+                     [appBackend, win, pag](const QString& identificador, bool activar) {
         const std::string id = identificador.toLocal8Bit().toStdString();
         const ResultadoDTO resultado = activar
-            ? backend.beneficiarios().reactivar(id)
-            : backend.beneficiarios().darDeBaja(id);
-        if (ventana) ventana->mostrarMensaje(aTexto(resultado.mensaje), !resultado.exito);
-        if (resultado.exito) cargarBeneficiarios(backend, ventana, pagina);
+            ? appBackend->beneficiarios().reactivar(id)
+            : appBackend->beneficiarios().darDeBaja(id);
+        if (win) win->mostrarMensaje(textoLocal(resultado.mensaje), !resultado.exito);
+        if (resultado.exito) cargarBeneficiarios(*appBackend, win, pag);
     });
+}
 
+void AltasBajasPresenter::cargar() {
     cargarBeneficiarios(backend, ventana, pagina);
+}
+
+void conectarAltasBajas(Aplicacion& backend, BaseWindow* ventana, AltasBajasPage* pagina) {
+    AltasBajasPresenter presenter(backend, ventana, pagina);
+    presenter.conectar();
 }

@@ -11,11 +11,6 @@
 
 namespace {
 
-// Texto de la BD (pagina de codigos local) a QString
-QString aTexto(const std::string& texto) {
-    return QString::fromLocal8Bit(texto.c_str());
-}
-
 // "AAAA-MM-DD HH:MM:SS" -> "HH:MM h" si es de hoy, o "DD/MM HH:MM h" si es de otro dia
 QString horaMovimiento(const std::string& fechaHora) {
     const QString texto = QString::fromStdString(fechaHora);
@@ -26,8 +21,9 @@ QString horaMovimiento(const std::string& fechaHora) {
     return texto.mid(8, 2) + "/" + texto.mid(5, 2) + " " + hora + " h";
 }
 
-void actualizarDashboard(Aplicacion& backend, DashboardPage* pagina) {
-    BaseWindow* ventana = BaseWindow::de(pagina);
+void actualizarDashboard(Aplicacion& backend, DashboardPage* pagina, BaseWindow* ventana) {
+    if (!pagina) return;
+    if (!ventana) ventana = BaseWindow::de(pagina);
 
     ResumenDTO resumen;
     const ResultadoDTO resultadoResumen = backend.dashboard().resumen(resumen);
@@ -43,7 +39,7 @@ void actualizarDashboard(Aplicacion& backend, DashboardPage* pagina) {
         r.actualizacion = QTime::currentTime().toString("HH:mm") + " h";
         pagina->setResumen(r);
     } else if (ventana) {
-        ventana->mostrarMensaje(aTexto(resultadoResumen.mensaje), true);
+        ventana->mostrarMensaje(QString::fromLocal8Bit(resultadoResumen.mensaje.c_str()), true);
     }
 
     std::vector<MovimientoDTO> movimientos;
@@ -53,27 +49,42 @@ void actualizarDashboard(Aplicacion& backend, DashboardPage* pagina) {
         for (const MovimientoDTO& m : movimientos) {
             MovimientoFila f;
             f.folio = QString::fromStdString(m.idRegistro).rightJustified(4, '0');
-            f.placa = aTexto(m.placa);
-            f.beneficiario = aTexto(m.nombreBeneficiario);
-            f.movimiento = aTexto(m.tipoMovimiento);
+            f.placa = QString::fromLocal8Bit(m.placa.c_str());
+            f.beneficiario = QString::fromLocal8Bit(m.nombreBeneficiario.c_str());
+            f.movimiento = QString::fromLocal8Bit(m.tipoMovimiento.c_str());
             f.hora = horaMovimiento(m.fechaHora);
-            f.cajon = aTexto(m.numCajon);
+            f.cajon = QString::fromLocal8Bit(m.numCajon.c_str());
             filas.append(f);
         }
         pagina->setMovimientos(filas);
     } else if (ventana) {
-        ventana->mostrarMensaje(aTexto(resultadoMovimientos.mensaje), true);
+        ventana->mostrarMensaje(QString::fromLocal8Bit(resultadoMovimientos.mensaje.c_str()), true);
     }
 }
 
 }  // namespace
 
-void conectarDashboard(Aplicacion& backend, DashboardPage* pagina) {
-    actualizarDashboard(backend, pagina);
+DashboardPresenter::DashboardPresenter(Aplicacion& backend, BaseWindow* ventana, DashboardPage* pagina)
+    : PresenterBase(backend, ventana), pagina(pagina) {
+}
 
+void DashboardPresenter::enlazarSenales() {
+    if (!pagina) return;
     // El temporizador es hijo de la pagina: se elimina junto con ella al cerrar sesion
     auto* reloj = new QTimer(pagina);
+    Aplicacion* appBackend = &backend;
+    DashboardPage* pag = pagina;
+    BaseWindow* win = ventana;
     QObject::connect(reloj, &QTimer::timeout, pagina,
-                     [&backend, pagina] { actualizarDashboard(backend, pagina); });
+                     [appBackend, pag, win] { actualizarDashboard(*appBackend, pag, win); });
     reloj->start(30000);
+}
+
+void DashboardPresenter::cargar() {
+    actualizarDashboard(backend, pagina, ventana);
+}
+
+void conectarDashboard(Aplicacion& backend, DashboardPage* pagina) {
+    DashboardPresenter presenter(backend, BaseWindow::de(pagina), pagina);
+    presenter.conectar();
 }

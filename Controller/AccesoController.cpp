@@ -11,7 +11,7 @@ AccesoController::AccesoController(AccesoService& servicio, const Sesion& sesion
 // Registrar entrada
 ResultadoDTO AccesoController::registrarEntrada(const string& identificador, const string& placa) {
 
-    ResultadoDTO permiso = ctrl::exigirOperador(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::RegistrarEntrada);
     if (!permiso.exito) {
         return permiso;
     }
@@ -27,7 +27,7 @@ ResultadoDTO AccesoController::solicitarSalida(const string& identificador) {
 // Confirmar salida
 ResultadoDTO AccesoController::confirmarSalida(const string& identificador) {
 
-    ResultadoDTO permiso = ctrl::exigirOperador(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConfirmarSalida);
     if (!permiso.exito) {
         return permiso;
     }
@@ -38,7 +38,7 @@ ResultadoDTO AccesoController::confirmarSalida(const string& identificador) {
 // Vehiculos dentro
 ResultadoDTO AccesoController::consultarVehiculosDentro(vector<RegistroDTO>& lista) {
 
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -49,7 +49,7 @@ ResultadoDTO AccesoController::consultarVehiculosDentro(vector<RegistroDTO>& lis
 // Historial
 ResultadoDTO AccesoController::consultarHistorial(const string& identificador, vector<RegistroDTO>& lista) {
 
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarHistorial);
     if (!permiso.exito) {
         return permiso;
     }
@@ -60,7 +60,7 @@ ResultadoDTO AccesoController::consultarHistorial(const string& identificador, v
 ResultadoDTO AccesoController::consultarHistorialPorFiltros(
     const string& fecha, const string& zona, const string& operador, const string& turno,
     vector<HistorialDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarHistorial);
     if (!permiso.exito) {
         return permiso;
     }
@@ -69,7 +69,7 @@ ResultadoDTO AccesoController::consultarHistorialPorFiltros(
 
 ResultadoDTO AccesoController::consultarOpcionesHistorial(
     vector<string>& zonas, vector<string>& operadores, vector<string>& turnos) {
-    ResultadoDTO permiso = ctrl::exigirAdmin(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarHistorial);
     if (!permiso.exito) {
         return permiso;
     }
@@ -77,7 +77,7 @@ ResultadoDTO AccesoController::consultarOpcionesHistorial(
 }
 
 ResultadoDTO AccesoController::consultarUltimosMovimientos(vector<MovimientoDTO>& lista) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }
@@ -85,7 +85,7 @@ ResultadoDTO AccesoController::consultarUltimosMovimientos(vector<MovimientoDTO>
 }
 
 ResultadoDTO AccesoController::consultarConteosDeHoy(int& entradas, int& salidas) {
-    ResultadoDTO permiso = ctrl::exigirPersonal(sesion);
+    ResultadoDTO permiso = ctrl::exigir(sesion, modelo::Accion::ConsultarOperacion);
     if (!permiso.exito) {
         return permiso;
     }

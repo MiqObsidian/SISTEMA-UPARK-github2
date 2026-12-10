@@ -1,11 +1,52 @@
 #include "VehiculoRepository.h"
 #include "../Database/Sentencia.h"
+#include "../Model/ModelHydrator.h"
 
 using namespace std;
 
 // Constructor
 VehiculoRepository::VehiculoRepository(ConexionBD& conexion)
-    : conexion(conexion) {
+    : RepositoryBase(conexion) {
+}
+
+vector<modelo::Vehiculo> VehiculoRepository::cargarPorBeneficiario(int idBeneficiario) {
+    vector<modelo::Vehiculo> resultado;
+    const vector<VehiculoDTO> lista = obtenerPorBeneficiario(idBeneficiario);
+    for (const VehiculoDTO& d : lista) {
+        modelo::Vehiculo v(d.placa, d.marca, d.modelo, d.color, d.tipo);
+        int id = 0;
+        int idProp = idBeneficiario;
+        try {
+            if (!d.idVehiculo.empty()) id = stoi(d.idVehiculo);
+            if (!d.idBeneficiario.empty()) idProp = stoi(d.idBeneficiario);
+        } catch (...) {}
+        modelo::ModelHydrator::hidratarVehiculo(v, id, idProp);
+        resultado.push_back(v);
+    }
+    return resultado;
+}
+
+bool VehiculoRepository::insertar(const modelo::Vehiculo& vehiculo, int idBeneficiario, int& idGenerado) {
+    VehiculoDTO dto;
+    dto.placa = vehiculo.getPlaca();
+    dto.marca = vehiculo.getMarca();
+    dto.modelo = vehiculo.getModelo();
+    dto.color = vehiculo.getColor();
+    dto.tipo = vehiculo.getTipo();
+    dto.idBeneficiario = to_string(idBeneficiario);
+    return insertar(dto, idGenerado);
+}
+
+bool VehiculoRepository::actualizar(const modelo::Vehiculo& vehiculo, int idBeneficiario) {
+    VehiculoDTO dto;
+    dto.idVehiculo = to_string(vehiculo.getId());
+    dto.placa = vehiculo.getPlaca();
+    dto.marca = vehiculo.getMarca();
+    dto.modelo = vehiculo.getModelo();
+    dto.color = vehiculo.getColor();
+    dto.tipo = vehiculo.getTipo();
+    dto.idBeneficiario = to_string(idBeneficiario);
+    return actualizar(dto);
 }
 
 // Insertar un vehiculo validando el limite de 3 por beneficiario
@@ -211,9 +252,4 @@ bool VehiculoRepository::actualizar(const VehiculoDTO& vehiculo) {
     }
 
     return true;
-}
-
-// Obtener el ultimo error del repositorio.
-string VehiculoRepository::getUltimoError() const {
-    return ultimoError;
 }

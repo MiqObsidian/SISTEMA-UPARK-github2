@@ -17,13 +17,9 @@ private:
     BeneficiarioRepository& beneficiarios;
     RegistroRepository& registros;
 
-    // Validan los datos. Devuelven "" si todo esta bien, o el mensaje de error.
-    static string validarPersona(const BeneficiarioDTO& datos);
-    static string validarPeriodo(const string& periodo, const string& inicio, const string& fin);
-    ResultadoDTO registrarInterno(BeneficiarioDTO datos, const string& contrasena, bool requiereContrasena);
-
     // Base de darDeBaja y reactivar
-    ResultadoDTO cambiarEstado(const string& identificador, const string& nuevoEstado);
+    ResultadoDTO cambiarEstado(const string& identificador, bool darDeBaja);
+    ResultadoDTO registrarInterno(BeneficiarioDTO datos, const string& contrasena, bool requiereContrasena);
 
 public:
     // Constructor
@@ -39,11 +35,10 @@ public:
     // Renovar el periodo de autorizacion (nuevo semestre)
     ResultadoDTO renovarPeriodo(const string& identificador, const string& periodo,
                                 const string& inicio, const string& fin);
-    
 
     // Cambiar el cajon asignado (por ejemplo, tras el sorteo de un nuevo semestre)
     ResultadoDTO cambiarCajon(const string& identificador, int numCajon, const string& zona);
-    
+
     // Baja y reactivacion
     ResultadoDTO darDeBaja(const string& identificador);
     ResultadoDTO reactivar(const string& identificador);

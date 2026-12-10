@@ -1,38 +1,47 @@
-#ifndef INCIDENCIA_H
-#define INCIDENCIA_H
+#ifndef MODELO_INCIDENCIA_H
+#define MODELO_INCIDENCIA_H
 
 #include <string>
-#include <ctime>
+#include "Entidad.h"
+#include "Enums.h"
 
-using std::string;
+namespace modelo {
 
-class Incidencia {
+// Herencia
+class Incidencia : public Entidad {
 private:
-    int id_incidencia;
-    string tipo_incidencia;
-    string descripcion;
-    string estado;
-    time_t fecha_creacion;
-    int idRegistro;
-    int idOperador;
+    std::string tipoIncidencia;
+    std::string descripcion;
+    EstadoIncidencia estado = EstadoIncidencia::Abierta;
+    std::string fechaCreacion;
+    int idRegistro = 0;
+    int idOperador = 0;
+
+    // Clase amiga
+    friend class ModelHydrator;
 
 public:
-    // Constructor
-    Incidencia(int id_incidencia, const string& tipo_incidencia, const string& descripcion, const string& estado, time_t fecha_creacion, int idRegistro, int idOperador);
+    Incidencia() = default;
+    Incidencia(const std::string& tipoIncidencia, const std::string& descripcion,
+               int idRegistro, int idOperador);
 
-    void consultarIncidencia() const;
-    void actualizarEstado(const string& nuevoEstado);
-    
     // Getters
-    int getIdIncidencia() const;
-    string getTipoIncidencia() const;
-    string getDescripcion() const;
-    string getEstado() const;
-    time_t getFechaCreacion() const;
-    int getIdRegistro() const;
-    int getIdOperador() const;
+    const std::string& getTipoIncidencia() const { return tipoIncidencia; }
+    const std::string& getDescripcion() const { return descripcion; }
+    EstadoIncidencia getEstado() const { return estado; }
+    const std::string& getFechaCreacion() const { return fechaCreacion; }
+    int getIdRegistro() const { return idRegistro; }
+    int getIdOperador() const { return idOperador; }
 
-    
+    // Setters
+    bool resolver(std::string& error);
+    bool reabrir(std::string& error);
+
+    // Polimorfismo
+    bool validar(std::string& error) const override;
+    std::string tipoEntidad() const override { return "Incidencia"; }
 };
+
+}  // namespace modelo
 
 #endif

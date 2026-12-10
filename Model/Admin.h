@@ -1,28 +1,38 @@
-#ifndef ADMIN_H
-#define ADMIN_H
+#ifndef MODELO_ADMIN_H
+#define MODELO_ADMIN_H
 
 #include <string>
-#include "CuentaPerfil.h"
+#include "CuentaPersonal.h"
 
-using std::string;
+namespace modelo {
 
-class Admin : public CuentaPerfil {
+// Herencia
+class Admin : public CuentaPersonal {
 private:
-    int id_admin;
-    string nivel_acceso;
+    std::string nivelAcceso;
+
+    // Clase amiga
+    friend class ModelHydrator;
 
 public:
-    // Constructor
-    Admin(int id_cuenta, const string& estado, const string& fecha_creacion, const string& correo, const string& contrasenaHash, const string& telefono, const string& nombre, const string& apellido, int id_admin, const string& nivel_acceso);
+    Admin(const std::string& usuario, const std::string& nombre, const std::string& apellido,
+          const std::string& correo, const std::string& telefono, const std::string& nivelAcceso);
 
     // Getters
-    int getIdAdmin() const;
-    string getNivelAcceso() const;
+    const std::string& getNivelAcceso() const { return nivelAcceso; }
 
+    // Setters
+    bool setNivelAcceso(const std::string& nivel, std::string& error);
 
-    // Setter
-    void setNivelAcceso(const string& nivel_acceso);
-
+    // Polimorfismo
+    std::string tipoEntidad() const override { return "Admin"; }
+    std::string rol() const override { return "Admin"; }
+    std::string describirPermisos() const override {
+        return "Puede administrar beneficiarios, cajones, historial e incidencias.";
+    }
+    bool puede(Accion accion) const override;
 };
 
-#endif  
+}  // namespace modelo
+
+#endif

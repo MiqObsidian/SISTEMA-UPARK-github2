@@ -1,33 +1,44 @@
 #ifndef BENEFICIARIO_REPOSITORY_H
 #define BENEFICIARIO_REPOSITORY_H
 
-#include <vector>
+#include <memory>
 #include <string>
+#include <vector>
 
-#include "../Database/ConexionBD.h"
+#include "RepositoryBase.h"
 #include "../DTO/BeneficiarioDTO.h"
+#include "../Model/Beneficiario.h"
 
-using std::vector;
 using std::string;
+using std::vector;
 
-class BeneficiarioRepository {
+class BeneficiarioRepository : public RepositoryBase {
 private:
-    ConexionBD& conexion;
-    string ultimoError;
+    vector<modelo::Vehiculo> cargarVehiculos(int idBeneficiario);
+    std::unique_ptr<modelo::Beneficiario> construirModelo(const BeneficiarioDTO& dto,
+                                                          bool conVehiculos);
 
 public:
     // Constructor
-    /*
-    explicit -> Impide que un constructor que recibe un solo argumento puede ser usado por 
-                el compilador de forma automática para convertir un tipo en otro.
-    */
     explicit BeneficiarioRepository(ConexionBD& conexion);
+
+    std::string nombreTabla() const override { return "Beneficiario"; }
+
+    // Metodos de dominio (Model, polimorficos: Estudiante / Docente)
+    vector<std::unique_ptr<modelo::Beneficiario>> cargarTodos();
+    std::unique_ptr<modelo::Beneficiario> cargarPorIdentificador(const string& identificador);
+    bool insertar(const modelo::Beneficiario& beneficiario, int& idGenerado);
+    bool insertar(const modelo::Beneficiario& beneficiario, const string& usuario,
+                  const string& contrasenaHash, int& idGenerado);
+    bool actualizar(const modelo::Beneficiario& beneficiario);
+    bool guardarEstado(const modelo::Beneficiario& beneficiario);
+    bool guardarPeriodo(const modelo::Beneficiario& beneficiario);
+    bool guardarCajon(const modelo::Beneficiario& beneficiario);
 
     // Consultar todos los beneficiarios
     vector<BeneficiarioDTO> obtenerTodos();
 
     // Buscar por boleta o numero de empleado.
-    // Devuelve true si lo encontro (y llena "resultado"); false si no existe o hubo error.
     bool buscarPorIdentificador(const string& identificador, BeneficiarioDTO& resultado);
 
     // Insertar un beneficiario (Estudiante o Docente). Devuelve el id generado.
@@ -49,9 +60,6 @@ public:
 
     // Cambiar el cajon asignado a un beneficiario (numero de cajon y zona)
     bool cambiarCajon(int idBeneficiario, int numCajon, const string& zona);
-
-    // Consultar el último error
-    string getUltimoError() const;
 };
 
 #endif

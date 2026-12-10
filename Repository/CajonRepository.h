@@ -1,27 +1,34 @@
 #ifndef CAJON_REPOSITORY_H
 #define CAJON_REPOSITORY_H
 
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "../Database/ConexionBD.h"
+#include "RepositoryBase.h"
 #include "../DTO/CajonDTO.h"
 #include "../DTO/ZonaDTO.h"
+#include "../Model/Cajon.h"
 
-using std::vector;
 using std::string;
+using std::vector;
 
-class CajonRepository {
+class CajonRepository : public RepositoryBase {
 private:
-    ConexionBD& conexion;
-    string ultimoError;
-
-    // Lee las columnas seleccionadas de un cajón desde una sentencia ejecutada
-    // (se define en el .cpp, no hace falta declarar Sentencia aqui).
+    static bool convertirModelo(const CajonDTO& dto, modelo::Cajon& out, string& error);
 
 public:
     // Constructor
     explicit CajonRepository(ConexionBD& conexion);
+
+    std::string nombreTabla() const override { return "Cajones"; }
+
+    // Metodos de dominio (Model)
+    bool cargarPorId(int idCajon, modelo::Cajon& resultado);
+    bool cargarPorNumeroYZona(int numCajon, const string& zona, modelo::Cajon& resultado);
+    vector<modelo::Cajon> cargarPorEstado(modelo::EstadoCajon estado);
+    vector<modelo::Cajon> cargarTodos();
+    bool guardarEstado(const modelo::Cajon& cajon);
+    bool guardarUbicacion(const modelo::Cajon& cajon);
 
     // Buscar un cajon por su id
     bool buscarPorId(int idCajon, CajonDTO& resultado);
@@ -38,21 +45,18 @@ public:
     // Listar todos los cajones, sin filtrar por estado
     vector<CajonDTO> listarTodos();
 
-    // Listar zonas y capacidad configurada, incluidas las que aún no tienen cajones
+    // Listar zonas y capacidad configurada, incluidas las que aun no tienen cajones
     vector<ZonaDTO> listarZonas();
 
-    // Agregar un cajón al final de la numeración de su zona
+    // Agregar un cajon al final de la numeracion de su zona
     bool agregarCajon(const string& zona, const string& seccion, int fila,
                       int idAdmin, int& numero);
 
-    // Cambiar la ubicación lógica de un cajón
+    // Cambiar la ubicacion logica de un cajon
     bool cambiarUbicacion(int idCajon, const string& seccion, int fila);
 
     // Indica si hay un vehiculo dentro asociado a este cajon (el de su beneficiario)
     bool hayVehiculoDentro(int idCajon, bool& dentro);
-
-    // Consultar el último error
-    string getUltimoError() const;
 };
 
 #endif

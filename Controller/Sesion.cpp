@@ -1,48 +1,62 @@
 #include "Sesion.h"
+#include "../Repository/CuentaFactory.h"
+
+#include <utility>
 
 using namespace std;
 
-// Constructor
-Sesion::Sesion() : activa(false) {
+void Sesion::iniciar(std::unique_ptr<modelo::CuentaPersonal> nuevaCuenta) {
+    cuenta = std::move(nuevaCuenta);
 }
 
-// Abrir sesion con la cuenta autenticada
-void Sesion::iniciar(const CuentaDTO& cuenta) {
-    this->cuenta = cuenta;
-    activa = true;
+void Sesion::iniciar(const CuentaDTO& dto) {
+    int id = 0;
+    try {
+        if (!dto.idCuenta.empty()) {
+            id = stoi(dto.idCuenta);
+        }
+    } catch (...) {
+        id = 0;
+    }
+
+    cuenta = CuentaFactory::crearDesdeBD(
+        id, dto.rol, dto.usuario, "", dto.estado,
+        dto.nombre, dto.apellido, dto.correo, dto.telefono,
+        dto.nivelAcceso, dto.turno);
 }
 
-// Cerrar sesion
 void Sesion::cerrar() {
-    cuenta = CuentaDTO();
-    activa = false;
+    cuenta.reset();
 }
 
 bool Sesion::estaActiva() const {
-    return activa;
+    return cuenta != nullptr;
 }
 
 bool Sesion::esAdmin() const {
-    return activa && cuenta.rol == "Admin";
+    return cuenta && cuenta->rol() == "Admin";
 }
 
 bool Sesion::esOperador() const {
-    return activa && cuenta.rol == "Operador";
+    return cuenta && cuenta->rol() == "Operador";
 }
 
-// El id de cuenta es tambien el id de Admin u Operador
+bool Sesion::puede(modelo::Accion accion) const {
+    return cuenta && cuenta->puede(accion);
+}
+
 int Sesion::getIdCuenta() const {
-    return activa ? stoi(cuenta.idCuenta) : 0;
+    return cuenta ? cuenta->getId() : 0;
 }
 
 string Sesion::getUsuario() const {
-    return cuenta.usuario;
+    return cuenta ? cuenta->getUsuario() : "";
 }
 
 string Sesion::getNombreCompleto() const {
-    return cuenta.nombre + " " + cuenta.apellido;
+    return cuenta ? cuenta->nombreCompleto() : " ";
 }
 
 string Sesion::getRol() const {
-    return cuenta.rol;
+    return cuenta ? cuenta->rol() : "";
 }

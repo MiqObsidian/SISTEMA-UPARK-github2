@@ -1,51 +1,48 @@
 #include "Incidencia.h"
-#include <iostream>
+#include "Validacion.h"
 
-using namespace std;
+namespace modelo {
 
-// Constructor
-Incidencia::Incidencia(int id_incidencia, const string& tipo_incidencia, const string& descripcion, const string& estado, time_t fecha_creacion, int idRegistro, int idOperador)
-    : id_incidencia(id_incidencia), tipo_incidencia(tipo_incidencia), descripcion(descripcion), estado(estado), fecha_creacion(fecha_creacion), idRegistro(idRegistro), idOperador(idOperador) {}
-
-void Incidencia::consultarIncidencia() const {
-    cout << "ID: " << id_incidencia << endl;
-    cout << "Tipo: " << tipo_incidencia << endl;
-    cout << "Descripcion: " << descripcion << endl;
-    cout << "Estado: " << estado << endl;
-    cout << "Fecha: " << ctime(&fecha_creacion);
+Incidencia::Incidencia(const std::string& tipoIncidencia, const std::string& descripcion,
+                       int idRegistro, int idOperador)
+    : tipoIncidencia(validacion::recortar(tipoIncidencia)),
+      descripcion(validacion::recortar(descripcion)),
+      idRegistro(idRegistro),
+      idOperador(idOperador) {
 }
 
-void Incidencia::actualizarEstado(const string& nuevoEstado) {
-    estado = nuevoEstado;
+bool Incidencia::resolver(std::string& error) {
+    if (estado == EstadoIncidencia::Resuelta) {
+        error = "La incidencia ya esta resuelta.";
+        return false;
+    }
+    estado = EstadoIncidencia::Resuelta;
+    return true;
 }
 
-
-// Getters
-int Incidencia::getIdIncidencia() const {
-    return id_incidencia;
+bool Incidencia::reabrir(std::string& error) {
+    if (estado == EstadoIncidencia::Abierta) {
+        error = "La incidencia ya esta abierta.";
+        return false;
+    }
+    estado = EstadoIncidencia::Abierta;
+    return true;
 }
 
-string Incidencia::getTipoIncidencia() const {
-    return tipo_incidencia;
+bool Incidencia::validar(std::string& error) const {
+    if (tipoIncidencia.empty() || tipoIncidencia.size() > 200) {
+        error = "El tipo de incidencia es obligatorio (maximo 200 caracteres).";
+        return false;
+    }
+    if (descripcion.size() > 200) {
+        error = "La descripcion no puede superar 200 caracteres.";
+        return false;
+    }
+    if (idRegistro <= 0 || idOperador <= 0) {
+        error = "Los ids de registro y de operador no son validos.";
+        return false;
+    }
+    return true;
 }
 
-string Incidencia::getDescripcion() const {
-    return descripcion;
-}
-
-string Incidencia::getEstado() const {
-    return estado;
-}
-
-time_t Incidencia::getFechaCreacion() const {
-    return fecha_creacion;
-}
-
-int Incidencia::getIdRegistro() const {
-    return idRegistro;
-}
-
-int Incidencia::getIdOperador() const {
-    return idOperador;
-}
-
+}  // namespace modelo

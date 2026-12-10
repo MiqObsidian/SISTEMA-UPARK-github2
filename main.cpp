@@ -4,6 +4,7 @@
 #include <QMessageBox>
 #include <QTimer>
 #include <memory>
+#include <vector>
 #include <QDebug>
 
 #include "AdminWindow.h"
@@ -18,25 +19,20 @@
 #include "Presenter/HistorialPresenter.h"
 #include "Presenter/MapaPresenter.h"
 
-// ---------------------------------------------------------------------------
-// Conexión con el backend (AuthController / Aplicacion / Sesion).
-// Valida usuario y contraseña y aplica el bloqueo de 3 intentos / 5 min.
-// Pendiente en el backend: sesión única entre equipos.
-// ---------------------------------------------------------------------------
+
 struct ResultadoLogin {
     bool ok = false;
-    QString rol;              // "Administrador" | "Operador"
-    QString nombre;           // nombre completo para la barra superior
-    QString aviso;            // mensaje a mostrar si ok == false
+    QString rol;
+    QString nombre;
+    QString aviso;
     bool cuentaBloqueada = false;
-    int segundosBloqueo = 0;  // tiempo que falta para desbloquear el login
+    int segundosBloqueo = 0;
 };
 
 static ResultadoLogin iniciarSesion(Aplicacion& backend, const QString& usuario, const QString& contrasena) {
     ResultadoLogin r;
 
-    // El usuario viaja a la BD (pagina de codigos local); la contrasena solo se
-    // convierte en hash, por eso va en UTF-8.
+
     const ResultadoDTO res = backend.auth().iniciarSesion(
         usuario.toLocal8Bit().toStdString(), contrasena.toUtf8().toStdString());
 
@@ -60,7 +56,7 @@ static void cerrarSesionBackend(Aplicacion& backend) {
     backend.auth().cerrarSesion();
 }
 
-// Cierra la sesión tras 15 minutos sin actividad del usuario.
+
 class Inactividad : public QObject {
     Q_OBJECT
 public:
@@ -96,7 +92,6 @@ int main(int argc, char* argv[]) {
 
         qDebug() << "styles.qss disponible:" << QFile::exists(":/styles.qss");
 
-    // Vista previa sin backend: SistemaUPark.exe --vista login|admin|operador|beneficiario
     const QStringList args = app.arguments();
     if (args.size() > 2 && args.at(1) == "--vista") {
         std::unique_ptr<QWidget> w;
@@ -126,11 +121,13 @@ int main(int argc, char* argv[]) {
     LoginWindow login;
     Inactividad inactividad;
     std::unique_ptr<BaseWindow> principal;
+    std::vector<std::unique_ptr<PresenterBase>> presenters;
     bool registroSolicitado = false;
 
     auto volverAlLogin = [&](bool porInactividad) {
         inactividad.detener();
         cerrarSesionBackend(backend);
+        presenters.clear();
         if (principal) { principal->hide(); principal.release()->deleteLater(); }
         login.desbloquear();
         login.limpiarCampos();
@@ -179,20 +176,25 @@ int main(int argc, char* argv[]) {
             login.mostrarAviso("Solo un administrador puede registrar beneficiarios.");
             return;
         }
+        presenters.clear();
         if (r.rol == "Administrador") {
             auto* ventana = new AdminWindow;
             ventana->conectarRegistroBeneficiario(backend);
-            conectarDashboard(backend, ventana->dashboard());
-            conectarHistorial(backend, ventana->historial());
-            conectarAltasBajas(backend, ventana, ventana->altasBajas());
-            conectarMapa(backend, ventana, ventana->zonas(), true);
+            presenters.push_back(std::make_unique<DashboardPresenter>(backend, ventana, ventana->dashboard()));
+            presenters.push_back(std::make_unique<HistorialPresenter>(backend, ventana, ventana->historial()));
+            presenters.push_back(std::make_unique<AltasBajasPresenter>(backend, ventana, ventana->altasBajas()));
+            presenters.push_back(std::make_unique<MapaPresenter>(backend, ventana, ventana->zonas(), true));
             if (registroSolicitado) ventana->mostrarRegistroBeneficiario();
             principal.reset(ventana);
         } else {
             auto* ventana = new OperadorWindow;
             ventana->conectarBackend(backend);
-            conectarMapa(backend, ventana, ventana->mapa(), false);
+            presenters.push_back(std::make_unique<MapaPresenter>(backend, ventana, ventana->mapa(), false));
             principal.reset(ventana);
+        }
+        // Polimorfismo
+        for (auto& presenter : presenters) {
+            presenter->conectar();
         }
         principal->setNombreUsuario(r.nombre);
         QObject::connect(principal.get(), &BaseWindow::cerrarSesionRequested, &app,
